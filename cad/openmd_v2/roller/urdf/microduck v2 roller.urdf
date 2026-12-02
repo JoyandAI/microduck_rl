@@ -1,0 +1,1106 @@
+<robot name="microduck v2 roller" version="1.0">
+  <joint name="hip_yaw_left_link_joint" type="revolute">
+    <limit lower="-0.3000000119209290" upper="1.5700000524520874" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-3.1415923396733199 0.0000000000000000 0.0000000000000000" xyz="0.0069859102368355 0.0175140919953595 -0.0029999957756853"/>
+    <parent link="base_link"/>
+    <child link="hip_yaw_left_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="hip_roll_left_link_joint" type="revolute">
+    <limit lower="-0.4600000083446503" upper="0.4600000083446503" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-1.5707962830835025 -0.0000001509957996 -1.5707963705062831" xyz="0.0145140998065472 0.0000000357189101 0.0145123079419082"/>
+    <parent link="hip_yaw_left_link"/>
+    <child link="hip_roll_left_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="leg_right_link_joint" type="revolute">
+    <limit lower="-1.5700000524520874" upper="1.8700000047683716" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0357224348663299 -0.0220000892877575 0.0000000003956823"/>
+    <parent link="upper_leg_right_link"/>
+    <child link="leg_right_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="foot_right_link_joint" type="revolute">
+    <limit lower="-1.2000000476837158" upper="1.2000000476837158" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="3.1415925025939906 -0.0000001509958025 -3.1415926535897718" xyz="0.0000279414450516 -0.0420002528041914 -0.0240000033837662"/>
+    <parent link="leg_right_link"/>
+    <child link="foot_right_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="tire_r_1_link_joint" type="continuous">
+    <limit effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0392641109976921 -0.0325141389001030 -0.0146994429042255"/>
+    <parent link="foot_right_link"/>
+    <child link="tire_r_1_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 -1.0000000000000000"/>
+  </joint>
+  <joint name="tire_r_2_link_joint" type="continuous">
+    <limit effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="-0.0252358856048431 -0.0325141389001030 -0.0146994429042255"/>
+    <parent link="foot_right_link"/>
+    <child link="tire_r_2_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 -1.0000000000000000"/>
+  </joint>
+  <joint name="neck_link_joint" type="revolute">
+    <limit lower="-1.1399999856948853" upper="2.5999999046325684" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="1.5707960883763215 -0.0000000000000144 3.1415925025939910" xyz="0.0270141065120697 0.0142502951339325 0.0324140884847118"/>
+    <parent link="base_link"/>
+    <child link="neck_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="head_pitch_link_joint" type="revolute">
+    <limit lower="-1.6000000238418579" upper="1.6000000238418579" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="0.0000000000000071 0.0000000000000000 -0.0000000000000000" xyz="0.0000282041728491 0.0499718040227887 0.0000000037685065"/>
+    <parent link="neck_link"/>
+    <child link="head_pitch_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="head_yaw_link_joint" type="revolute">
+    <limit lower="-3.1415925025939941" upper="3.1415925025939941" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-1.5707962512970182 -0.0000001509958025 -3.1415926535897718" xyz="-0.0000000133297362 0.0187141608040286 -0.0142644023985854"/>
+    <parent link="head_pitch_link"/>
+    <child link="head_yaw_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="head_roll_link_joint" type="revolute">
+    <limit lower="-0.4499999880790710" upper="0.4499999880790710" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-1.5707962830835027 -0.0000001509958278 -1.5707963705062840" xyz="-0.0178858935832977 -0.0000000074450954 -0.0144858807325352"/>
+    <parent link="head_yaw_link"/>
+    <child link="head_roll_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="yaw_link_joint" type="revolute">
+    <limit lower="0.0000000000000000" upper="0.6999999880790710" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-0.2208367818386237 1.5707961272414646 -0.2208367063407110" xyz="0.0400140876656413 0.0030000068670974 0.0180141010668562"/>
+    <parent link="head_roll_link"/>
+    <child link="yaw_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="upper_leg_left_link_joint" type="revolute">
+    <limit lower="-3.1415925025939941" upper="3.1415925025939941" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-0.0000000754979004 -1.5707962649776577 0.0000000000000000" xyz="0.0229859377956798 -0.0000017665094545 -0.0165140730525162"/>
+    <parent link="hip_roll_left_link"/>
+    <child link="upper_leg_left_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="leg_left_link_joint" type="revolute">
+    <limit lower="-1.8700000047683716" upper="1.5700000524520874" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0357499905755958 -0.0219718068838118 -0.0000000016588253"/>
+    <parent link="upper_leg_left_link"/>
+    <child link="leg_left_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="foot_left_link_joint" type="revolute">
+    <limit lower="-1.2000000476837158" upper="1.2000000476837158" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="3.1415925025939910 0.0000001509958025 3.1415926535897918" xyz="0.0000281879154045 -0.0420000032097411 -0.0240000071048186"/>
+    <parent link="leg_left_link"/>
+    <child link="foot_left_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="tire_l_1_link_joint" type="continuous">
+    <limit effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="3.1415925025939906 -0.0000001509958025 -3.1415926535897718" xyz="-0.0392358712183663 -0.0325141221362559 -0.0146999883227365"/>
+    <parent link="foot_left_link"/>
+    <child link="tire_l_1_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 -1.0000000000000000"/>
+  </joint>
+  <joint name="tire_l_2_link_joint" type="continuous">
+    <limit effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="3.1415925025939906 -0.0000001509958025 -3.1415926535897718" xyz="0.0252641253841675 -0.0325141221362545 -0.0146999980619653"/>
+    <parent link="foot_left_link"/>
+    <child link="tire_l_2_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 -1.0000000000000000"/>
+  </joint>
+  <joint name="hip_yaw_right_link_joint" type="revolute">
+    <limit lower="-1.5700000524520874" upper="0.3000000119209290" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-3.1415923396733199 0.0000000000000000 0.0000000000000000" xyz="0.0069859027862549 -0.0174859081536512 -0.0030000014779093"/>
+    <parent link="base_link"/>
+    <child link="hip_yaw_right_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="hip_roll_right_link_joint" type="revolute">
+    <limit lower="-0.4600000083446503" upper="0.4600000083446503" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-1.5707962830835025 -0.0000001509957996 -1.5707963705062831" xyz="0.0145140960812569 -0.0000005547393367 0.0145140662790182"/>
+    <parent link="hip_yaw_right_link"/>
+    <child link="hip_roll_right_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <joint name="upper_leg_right_link_joint" type="revolute">
+    <limit lower="-3.1415925025939941" upper="3.1415925025939941" effort="0.0000000000000000" velocity="0.0000000000000000"/>
+    <origin rpy="-0.2208367818386350 1.5707961272414646 -0.2208367063407294" xyz="-0.0230140902334194 0.0000285424524288 -0.0165137286125683"/>
+    <parent link="hip_roll_right_link"/>
+    <child link="upper_leg_right_link"/>
+    <axis xyz="0.0000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </joint>
+  <link name="base_link">
+    <collision name="battery_21700.001">
+      <origin rpy="1.5707964142176765 0.0000000000000000 0.0000000000000000" xyz="-0.0352500001899898 0.0000000076858279 -0.0062000006437289"/>
+      <geometry>
+        <mesh filename="../meshes/stl/battery_21700.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="body_left_shell.001">
+      <origin rpy="1.5707964142176765 0.0000000000000000 0.0000000000000000" xyz="-0.0048829503357410 0.0149046060250487 0.0211545178735010"/>
+      <geometry>
+        <mesh filename="../meshes/stl/body_left_shell.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="body_right_shell.001">
+      <origin rpy="1.5707964142176765 0.0000000000000000 0.0000000000000000" xyz="-0.0048829596489668 -0.0160046118688773 0.0211535889657561"/>
+      <geometry>
+        <mesh filename="../meshes/stl/body_right_shell.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0001695566461632" ixy="-0.0000068932106742" ixz="-0.0000479476057924" iyy="0.0001907232774899" iyz="-0.0000078459723586" izz="0.0001267342785927"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0181485097855330 -0.0001352387771476 0.0082635525614023"/>
+      <mass value="0.1952619999647141"/>
+    </inertial>
+    <visual name="ID10">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-3.1415923396733199 0.0000000000000000 0.0000000000000000" xyz="0.0069859027862549 -0.0174859081536512 -0.0030000014779093"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID10.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="ID20">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-3.1415923396733199 0.0000000000000000 0.0000000000000000" xyz="0.0069859102368355 0.0175140919953595 -0.0029999957756853"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID20.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="base">
+      <material name="microduck_nx23Material36"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0000000000000000 -0.0000000000000012 0.0000000074505806"/>
+      <geometry>
+        <mesh filename="../meshes/stl/base.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="battery_21700">
+      <material name="microduck_nx23Material44"/>
+      <origin rpy="1.5707964142176765 0.0000000000000000 0.0000000000000000" xyz="-0.0352500001899898 0.0000000076858279 -0.0062000006437289"/>
+      <geometry>
+        <mesh filename="../meshes/stl/battery_21700.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="battery_holder_21700">
+      <material name="microduck_nx23Material2"/>
+      <origin rpy="1.5707964142176765 0.0000000000000000 0.0000000000000000" xyz="-0.0340000004507601 0.0000000073431475 -0.0099500045180309"/>
+      <geometry>
+        <mesh filename="../meshes/stl/battery_holder_21700.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="body_left_shell">
+      <material name="microduck_nx23Material30"/>
+      <origin rpy="1.5707964142176765 0.0000000000000000 0.0000000000000000" xyz="-0.0048829503357410 0.0149046060250487 0.0211545178735010"/>
+      <geometry>
+        <mesh filename="../meshes/stl/body_left_shell.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="body_right_shell">
+      <material name="microduck_nx23Material32"/>
+      <origin rpy="1.5707964142176765 0.0000000000000000 0.0000000000000000" xyz="-0.0048829596489668 -0.0160046118688773 0.0211535889657561"/>
+      <geometry>
+        <mesh filename="../meshes/stl/body_right_shell.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="power_support_battery_opt">
+      <material name="microduck_nx23Material45"/>
+      <origin rpy="1.5707964142176765 0.0000000000000000 0.0000000000000000" xyz="-0.0214999979361892 0.0000000036801267 -0.0050276741385454"/>
+      <geometry>
+        <mesh filename="../meshes/stl/power_support_battery_opt.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="hip_yaw_left_link">
+    <collision name="ID21.001">
+      <origin rpy="-1.5707962830835072 -0.0000002106004036 -1.5707963705062795" xyz="0.0145140998065472 0.0000000357189101 0.0145123079419082"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID21.002.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="yaw2roll.001">
+      <origin rpy="-1.5707965532885657 0.0000000000000000 0.0000000000000000" xyz="0.0000141002237797 0.0000140975802613 0.0194999948122672"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw2roll.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000066049894759" ixy="-0.0000000002985958" ixz="0.0000004236783300" iyy="0.0000072103133724" iyz="0.0000000048662105" izz="0.0000027084643352"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0006188601255417 0.0000140935171657 0.0193362310528755"/>
+      <mass value="0.0284688007086515"/>
+    </inertial>
+    <visual name="ID21">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-1.5707962830835072 -0.0000002106004036 -1.5707963705062795" xyz="0.0145140998065472 0.0000000357189101 0.0145123079419082"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID21.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe7">
+      <material name="standardSurface1"/>
+      <origin rpy="-1.5707965532885657 0.0000000000000000 0.0000000000000000" xyz="0.0000140964984894 0.0000140983611334 -0.0000000074527094"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe7.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="yaw2roll">
+      <material name="microduck_nx23Material31"/>
+      <origin rpy="-1.5707965532885657 0.0000000000000000 0.0000000000000000" xyz="0.0000141002237797 0.0000140975802613 0.0194999948122672"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw2roll.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="upper_leg_right_link">
+    <collision name="ID12.001">
+      <origin rpy="-0.0000000000000142 0.0000000000000000 0.0000000000000050" xyz="0.0000000000000006 0.0000000298023221 0.0000000037252925"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID12.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="ID13.001">
+      <origin rpy="-0.0000000000000142 0.0000000000000000 0.0000000000000050" xyz="0.0357224348663305 -0.0220000892877578 0.0000000041209726"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID13.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="upper_leg_right.001">
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0184317785193942 -0.0102607596139320 -0.0154999939912415"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_right.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="upper_leg_rigidity_plate1.001">
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0180521435986040 -0.0105544177790519 -0.0024999936878679"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_rigidity_plate1.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000118567247071" ixy="0.0000002675023124" ixz="-0.0000031800342591" iyy="0.0000203400159233" iyz="-0.0000002829137170" izz="0.0000184956697016"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0220506954938173 -0.0067714052274823 -0.0142492977902293"/>
+      <mass value="0.0600625015795231"/>
+    </inertial>
+    <visual name="ID12">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-0.0000000000000142 0.0000000000000000 0.0000000000000050" xyz="0.0000000000000006 0.0000000298023221 0.0000000037252925"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID12.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="ID13">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-0.0000000000000142 0.0000000000000000 0.0000000000000050" xyz="0.0357224348663305 -0.0220000892877578 0.0000000041209726"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID13.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe3">
+      <material name="standardSurface1"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="-0.0000137165188784 -0.0000144168734553 0.0000000037262730"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe3.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="upper_leg_right">
+      <material name="microduck_nx23Material33"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0184317785193942 -0.0102607596139320 -0.0154999939912415"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_right.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="upper_leg_rigidity_plate1">
+      <material name="microduck_nx23Material29"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0180521435986040 -0.0105544177790519 -0.0024999936878679"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_rigidity_plate1.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="leg_right_link">
+    <collision name="ID14.001">
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0000279414450527 -0.0420002528041920 -0.0239999959331856"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID14.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="leg_right.001">
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0000138450150985 -0.0190143476466287 0.0040000029433075"/>
+      <geometry>
+        <mesh filename="../meshes/stl/leg_right.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000101985669907" ixy="0.0000000000409125" ixz="0.0000000000303439" iyy="0.0000090682884329" iyz="-0.0000012628698345" izz="0.0000032742936465"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0000138462883115 -0.0252388697117567 -0.0065656872466207"/>
+      <mass value="0.0322103016078472"/>
+    </inertial>
+    <visual name="ID14">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0000279414450527 -0.0420002528041920 -0.0239999959331856"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID14.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="leg_right">
+      <material name="microduck_nx23Material34"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0000138450150985 -0.0190143476466287 0.0040000029433075"/>
+      <geometry>
+        <mesh filename="../meshes/stl/leg_right.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe2">
+      <material name="standardSurface1"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0000138487021110 -0.0000143423676494 0.0000000037221164"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe2.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe2.002">
+      <material name="standardSurface1"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="0.0000138487021110 -0.0000143423676494 0.0000000037221164"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe2.002.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="foot_right_link">
+    <collision name="roller_blade3.002">
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0175141134861860 -0.0097141403782983 -0.0146994411828735"/>
+      <geometry>
+        <mesh filename="../meshes/stl/roller_blade3.003.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000036442680458" ixy="0.0000000066733104" ixz="0.0000001807674978" iyy="0.0000063585012861" iyz="0.0000000638006375" izz="0.0000078367445474"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0059810155071318 -0.0150691168382764 -0.0141825005412102"/>
+      <mass value="0.0235446691513062"/>
+    </inertial>
+    <visual name="ankle_right">
+      <material name="microduck_nx23Material27"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 -0.0000000000000000" xyz="0.0035946191385392 -0.0034199848848778 -0.0146999957759324"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ankle_right.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="bearing1015_1">
+      <material name="standardSurface1"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 -0.0000000000000000" xyz="0.0000140987488066 -0.0000140792946423 -0.0304999984811445"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bearing1015_1.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="roller_blade3">
+      <material name="standardSurface1.002"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0175141134861860 -0.0097141403782983 -0.0146994411828735"/>
+      <geometry>
+        <mesh filename="../meshes/stl/roller_blade3.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="roller_blade3.001">
+      <material name="standardSurface1.002"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0175141134861860 -0.0097141403782983 -0.0146994411828735"/>
+      <geometry>
+        <mesh filename="../meshes/stl/roller_blade3.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="tire_r_1_link">
+    <collision name="tire_r_1.002">
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0000000000000000 -0.0000000018626449 -0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_r_1.002.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000003279901457" ixy="0.0000000000006677" ixz="-0.0000000000030162" iyy="0.0000006030177934" iyz="0.0000000000025314" izz="0.0000003279872423"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0000000387430212 0.0000000822943917 0.0000000178813941"/>
+      <mass value="0.0060000000521541"/>
+    </inertial>
+    <visual name="tire_r_1">
+      <material name="standardSurface1.002"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0000000000000000 -0.0000000018626449 -0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_r_1.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="tire_r_1.001">
+      <material name="standardSurface1.002"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0000000000000000 -0.0000000018626449 -0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_r_1.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="tire_r_2_link">
+    <collision name="tire_r_2.002">
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="-0.0000000074505806 -0.0000000018626449 -0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_r_2.002.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000003279901452" ixy="0.0000000000006677" ixz="-0.0000000000030163" iyy="0.0000006030177927" iyz="0.0000000000025314" izz="0.0000003279872421"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0000000417232506 0.0000000822943917 0.0000000178813941"/>
+      <mass value="0.0060000000521541"/>
+    </inertial>
+    <visual name="tire_r_2">
+      <material name="standardSurface1.002"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="-0.0000000074505806 -0.0000000018626449 -0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_r_2.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="tire_r_2.001">
+      <material name="standardSurface1.002"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="-0.0000000074505806 -0.0000000018626449 -0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_r_2.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="neck_link">
+    <collision name="ID31.001">
+      <origin rpy="-0.0000000000000107 -0.0000000000000071 0.0000000000000050" xyz="0.0000282041288676 0.0499718040447795 -0.0002912729546399"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID31.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0009603461367078"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000210663342457" ixy="0.0000000195022409" ixz="-0.0000000072639296" iyy="0.0000195077606654" iyz="0.0000000195566892" izz="0.0000050260012706"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0001625537843211 0.0249859094619751 -0.0144515587016940"/>
+      <mass value="0.0510694496333599"/>
+    </inertial>
+    <visual name="ID30">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-0.0000000000000071 0.0000000000000000 0.0000000000000050" xyz="0.0000000074505806 0.0000000000000000 -0.0000000000000011"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID30.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="ID31">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-0.0000000000000071 0.0000000000000000 0.0000000000000050" xyz="0.0000282041728491 0.0499718040227887 0.0000000037685065"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID31.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="neck">
+      <material name="microduck_nx23Material2"/>
+      <origin rpy="3.1415925025939977 -0.0000001509958025 -3.1415926535897718" xyz="0.0015141077697322 0.0249859109342069 -0.0195003065466829"/>
+      <geometry>
+        <mesh filename="../meshes/stl/neck.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="neck1">
+      <material name="microduck_nx23Material2"/>
+      <origin rpy="3.1415925025939977 -0.0000001509958025 -3.1415926535897718" xyz="0.0015141093551884 0.0249859101414791 -0.0090003048255991"/>
+      <geometry>
+        <mesh filename="../meshes/stl/neck1.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="head_pitch_link">
+    <collision name="neck_pitch.001">
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="-0.0000141172766779 0.0048641573220534 -0.0142503097640974"/>
+      <geometry>
+        <mesh filename="../meshes/stl/neck_pitch.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000015020930330" ixy="-0.0000000000015388" ixz="0.0000000001599605" iyy="0.0000006896525688" iyz="-0.0000000000318672" izz="0.0000012357941793"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0000141024593177 0.0110721234232187 -0.0142503054812551"/>
+      <mass value="0.0099365999922156"/>
+    </inertial>
+    <visual name="neck_pitch">
+      <material name="microduck_nx23Material37"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="-0.0000141172766779 0.0048641573220534 -0.0142503097640974"/>
+      <geometry>
+        <mesh filename="../meshes/stl/neck_pitch.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe10">
+      <material name="standardSurface1"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="-0.0000141098260982 0.0197141628295228 -0.0142503134113217"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe10.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="head_yaw_link">
+    <collision name="yaw_roll_motion.001">
+      <origin rpy="-1.5707965532885941 0.0000000000000000 0.0000000000000000" xyz="0.0000641196966171 0.0074859036295873 -0.0167499791958304"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw_roll_motion.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000044057252891" ixy="0.0000008077262483" ixz="0.0000001249269284" iyy="0.0000043199577361" iyz="0.0000000171207783" izz="0.0000056083614991"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0000206410895771 0.0065746232867241 -0.0152911441400647"/>
+      <mass value="0.0294064003974199"/>
+    </inertial>
+    <visual name="ID32">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="0.0000000260770321 -0.0000000011323187 0.0000000149011614"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID32.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="yaw_roll_motion">
+      <material name="microduck_nx23Material48"/>
+      <origin rpy="-1.5707965532885941 0.0000000000000000 0.0000000000000000" xyz="0.0000641196966171 0.0074859036295873 -0.0167499791958304"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw_roll_motion.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="head_roll_link">
+    <collision name="bottom_head_shell.001">
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000143881384694 -0.0069199791808376 0.0198642912557933"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bottom_head_shell.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="face_part.001">
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000143612781998 0.0170458137517069 0.0671000137931044"/>
+      <geometry>
+        <mesh filename="../meshes/stl/face_part.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="noenoeil.001">
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000143575338209 0.0165141109245037 0.0764000073313604"/>
+      <geometry>
+        <mesh filename="../meshes/stl/noenoeil.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="top_head_shell.001">
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000143498552422 0.0187889198573593 0.0229814975697737"/>
+      <geometry>
+        <mesh filename="../meshes/stl/top_head_shell.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0001210412493550" ixy="-0.0000018772782165" ixz="-0.0000333013689042" iyy="0.0002135494453415" iyz="-0.0000003996564307" izz="0.0002544439219809"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0032106444705278 0.0068490775302052 0.0199665334075689"/>
+      <mass value="0.1832274645566940"/>
+    </inertial>
+    <visual name="ID34">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-0.2208367572723785 1.5707961272414654 -0.2208366817744587" xyz="0.0400140876656410 0.0030000068670977 0.0180141085174368"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID34.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="ID34.001">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-0.2208367572723785 1.5707961272414654 -0.2208366817744587" xyz="0.0400140876656410 0.0030000068670977 0.0180141085174368"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID34.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="ID35">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-0.0000000000000023 -0.0000000000000049 -0.0000000596046225" xyz="0.0000000011359587 0.0000000000000002 0.0000000037252903"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID35.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="ID35.001">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-0.0000000000000023 -0.0000000000000049 -0.0000000596046225" xyz="0.0000000011359587 0.0000000000000002 0.0000000037252903"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID35.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="bottom_head_shell">
+      <material name="microduck_nx23Material0"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000143881384694 -0.0069199791808376 0.0198642912557933"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bottom_head_shell.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="camera">
+      <material name="microduck_nx23Material3"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="-0.0000553229803950 0.0130040826236169 0.0723500059797057"/>
+      <geometry>
+        <mesh filename="../meshes/stl/camera.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="face_part">
+      <material name="microduck_nx23Material46"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000143612781998 0.0170458137517069 0.0671000137931044"/>
+      <geometry>
+        <mesh filename="../meshes/stl/face_part.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="fun_20">
+      <material name="microduck_nx23Material2"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000140780890167 0.0325140828093614 0.0549999945560662"/>
+      <geometry>
+        <mesh filename="../meshes/stl/fun_20.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="motor_support">
+      <material name="microduck_nx23Material4"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="-0.0027359105591515 0.0053141120964407 0.0088500078974052"/>
+      <geometry>
+        <mesh filename="../meshes/stl/motor_support.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="noenoeil">
+      <material name="microduck_nx23Material2"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000143575338209 0.0165141109245037 0.0764000073313604"/>
+      <geometry>
+        <mesh filename="../meshes/stl/noenoeil.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe11">
+      <material name="standardSurface1"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000140856853962 0.0000141277842515 0.0339371450245362"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe11.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe12">
+      <material name="standardSurface1"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000140871732066 0.0000141262964410 -0.0000999905169027"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe12.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pcb_hat">
+      <material name="microduck_nx23Material42"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="-0.0000806505189152 0.0115089735193875 0.0472800018787793"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pcb_hat.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="soft_mouth_top">
+      <material name="microduck_nx23Material2"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000143730463586 -0.0076858971255312 0.0596861805407426"/>
+      <geometry>
+        <mesh filename="../meshes/stl/soft_mouth_top.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="speak">
+      <material name="microduck_nx23Material7"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000140939053734 0.0149641031610806 -0.0122999946602386"/>
+      <geometry>
+        <mesh filename="../meshes/stl/speak.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="top_head_shell">
+      <material name="microduck_nx23Material33"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0000143498552422 0.0187889198573593 0.0229814975697737"/>
+      <geometry>
+        <mesh filename="../meshes/stl/top_head_shell.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="zero_3w">
+      <material name="microduck_nx23Material42"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="-0.0000806510740501 0.0115089740745224 0.0599800082445554"/>
+      <geometry>
+        <mesh filename="../meshes/stl/zero_3w.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="yaw_link">
+    <collision name="jaw.001">
+      <origin rpy="3.1415925025940119 -0.0000001509958025 -3.1415926535897718" xyz="-0.0253693149287032 -0.0057033717235683 -0.0399997286248173"/>
+      <geometry>
+        <mesh filename="../meshes/stl/jaw.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000169592577049" ixy="-0.0000006364805293" ixz="0.0000011151236009" iyy="0.0000064038559531" iyz="-0.0000002379037825" izz="0.0000219402512320"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0392902381718159 -0.0144247058779001 -0.0403923392295837"/>
+      <mass value="0.0190479997545481"/>
+    </inertial>
+    <visual name="bearing1015_3">
+      <material name="standardSurface1"/>
+      <origin rpy="3.1415925025940119 -0.0000001509958025 -3.1415926535897718" xyz="0.0000140809653693 0.0000140875012392 -0.0781997218738691"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bearing1015_3.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="jaw">
+      <material name="microduck_nx23Material2"/>
+      <origin rpy="3.1415925025940119 -0.0000001509958025 -3.1415926535897718" xyz="-0.0253693149287032 -0.0057033717235683 -0.0399997286248173"/>
+      <geometry>
+        <mesh filename="../meshes/stl/jaw.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="soft_mouth_bottom">
+      <material name="microduck_nx23Material2"/>
+      <origin rpy="3.1415925025940119 -0.0000001509958025 -3.1415926535897718" xyz="-0.0414601997334278 -0.0145534097751741 -0.0399997230486222"/>
+      <geometry>
+        <mesh filename="../meshes/stl/soft_mouth_bottom.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="hip_roll_left_link">
+    <collision name="hip.001">
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0067359417339260 0.0000123154709643 -0.0077499818843122"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hip.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000008655846007" ixy="0.0000004181054204" ixz="0.0000000001358512" iyy="0.0000008993870395" iyz="-0.0000000000121345" izz="0.0000013859100652"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0101722246035933 0.0000123105801322 -0.0014561354182661"/>
+      <mass value="0.0089504001662135"/>
+    </inertial>
+    <visual name="hip">
+      <material name="microduck_nx23Material26"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="0.0067359417339260 0.0000123154709643 -0.0077499818843122"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hip.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe9">
+      <material name="standardSurface1"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="-0.0000140648772336 0.0000123233040191 0.0010000094759851"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe9.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="upper_leg_left_link">
+    <collision name="ID22.001">
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="0.0000000037252903 0.0000000074505798 0.0000000111758715"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID22.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="ID23.001">
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="-0.0357499980261764 -0.0219718068838118 -0.0000000016588253"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID23.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="upper_leg_left.001">
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="-0.0184314008802176 -0.0102322313408259 -0.0155000023818374"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_left.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="upper_leg_rigidity_plate.001">
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="-0.0180517677217722 -0.0105258820553658 -0.0024999946852059"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_rigidity_plate.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000118038792549" ixy="-0.0000002696095175" ixz="-0.0000031664425159" iyy="0.0000203004593708" iyz="0.0000002660030527" izz="0.0000184599026402"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0219992604106665 -0.0068203932605684 -0.0142493462190032"/>
+      <mass value="0.0600625015795231"/>
+    </inertial>
+    <visual name="ID22">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="0.0000000037252903 0.0000000074505798 0.0000000111758715"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID22.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="ID23">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="-0.0357499980261764 -0.0219718068838118 -0.0000000016588253"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID23.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe5">
+      <material name="standardSurface1"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="0.0000140927731991 0.0000141113996503 0.0000000037263557"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe5.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="upper_leg_left">
+      <material name="microduck_nx23Material35"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="-0.0184314008802176 -0.0102322313408259 -0.0155000023818374"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_left.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="upper_leg_rigidity_plate">
+      <material name="microduck_nx23Material29"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="-0.0180517677217722 -0.0105258820553658 -0.0024999946852059"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_rigidity_plate.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="leg_left_link">
+    <collision name="ID24.001">
+      <origin rpy="3.1415925025939764 0.0000001509958025 3.1415926535897869" xyz="0.0000281804648239 -0.0420000032097411 -0.0240000071048187"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID24.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="leg_left.001">
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="0.0000140840927543 -0.0190141017774690 0.0040000029454166"/>
+      <geometry>
+        <mesh filename="../meshes/stl/leg_left.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000102906385714" ixy="0.0000000047452196" ixz="-0.0000000048538424" iyy="0.0000091159309904" iyz="0.0000013088942735" izz="0.0000033197134681"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0000140841339089 -0.0252386331558228 -0.0065656960941851"/>
+      <mass value="0.0322103016078472"/>
+    </inertial>
+    <visual name="ID24">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="3.1415925025939764 0.0000001509958025 3.1415926535897869" xyz="0.0000281804648239 -0.0420000032097411 -0.0240000071048187"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID24.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="leg_left">
+      <material name="microduck_nx23Material34"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="0.0000140840927543 -0.0190141017774690 0.0040000029454166"/>
+      <geometry>
+        <mesh filename="../meshes/stl/leg_left.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe4">
+      <material name="standardSurface1"/>
+      <origin rpy="0.0000000000000142 0.0000000000000000 0.0000000000000000" xyz="0.0000140798026678 -0.0000140890479088 -0.0000000000010637"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe4.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="foot_left_link">
+    <collision name="roller_blade2.002">
+      <origin rpy="3.1415925025939906 -0.0000001509958025 -3.1415926535897718" xyz="-0.0174858737068609 -0.0097141236144507 -0.0146999898855428"/>
+      <geometry>
+        <mesh filename="../meshes/stl/roller_blade2.003.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000036090390969" ixy="-0.0000000027145638" ixz="0.0000001811438202" iyy="0.0000063556473071" iyz="-0.0000000738715302" izz="0.0000077976265192"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0059527899138629 -0.0150691075250506 -0.0141570447012782"/>
+      <mass value="0.0235446691513062"/>
+    </inertial>
+    <visual name="ankle_left">
+      <material name="microduck_nx23Material27"/>
+      <origin rpy="3.1415925025940048 -0.0000001509958025 -3.1415926535897718" xyz="-0.0035664210359014 -0.0034199848848773 -0.0147000026879984"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ankle_left.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="bearing1015_2">
+      <material name="standardSurface1"/>
+      <origin rpy="3.1415925025939906 -0.0000001509958025 -3.1415926535897718" xyz="0.0000141291078235 -0.0000141202728364 -0.0304999873074102"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bearing1015_2.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="roller_blade2">
+      <material name="standardSurface1.002"/>
+      <origin rpy="3.1415925025939906 -0.0000001509958025 -3.1415926535897718" xyz="-0.0174858737068609 -0.0097141236144507 -0.0146999898855428"/>
+      <geometry>
+        <mesh filename="../meshes/stl/roller_blade2.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="roller_blade2.001">
+      <material name="standardSurface1.002"/>
+      <origin rpy="3.1415925025939906 -0.0000001509958025 -3.1415926535897718" xyz="-0.0174858737068609 -0.0097141236144507 -0.0146999898855428"/>
+      <geometry>
+        <mesh filename="../meshes/stl/roller_blade2.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="tire_l_1_link">
+    <collision name="tire_l_1.002">
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0000000000000000 0.0000000013969836 0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_l_1.002.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000003279901457" ixy="0.0000000000006677" ixz="-0.0000000000030162" iyy="0.0000006030177934" iyz="0.0000000000025314" izz="0.0000003279872423"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0000000387430212 0.0000000845985753 0.0000000208616253"/>
+      <mass value="0.0060000000521541"/>
+    </inertial>
+    <visual name="tire_l_1.001">
+      <material name="standardSurface1.002"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="0.0000000000000000 0.0000000013969836 0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_l_1.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="tire_l_2_link">
+    <collision name="tire_l_2.002">
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="-0.0000000074505806 0.0000000013969836 0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_l_2.002.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000003279901452" ixy="0.0000000000006677" ixz="-0.0000000000030163" iyy="0.0000006030177927" iyz="0.0000000000025313" izz="0.0000003279872421"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0000000417232506 0.0000000845985753 0.0000000208616253"/>
+      <mass value="0.0060000000521541"/>
+    </inertial>
+    <visual name="tire_l_2">
+      <material name="standardSurface1.002"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="-0.0000000074505806 0.0000000013969836 0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_l_2.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="tire_l_2.001">
+      <material name="standardSurface1.002"/>
+      <origin rpy="-0.0000000000000000 0.0000000000000000 -0.0000000000000000" xyz="-0.0000000074505806 0.0000000013969836 0.0000000037252904"/>
+      <geometry>
+        <mesh filename="../meshes/stl/tire_l_2.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="hip_yaw_right_link">
+    <collision name="ID11.001">
+      <origin rpy="-1.5707962830835072 -0.0000002106004036 -1.5707963705062795" xyz="0.0145140960812569 -0.0000005547393367 0.0145140662790182"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID11.002.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <collision name="yaw2roll1.001">
+      <origin rpy="-1.5707965532885657 0.0000000000000000 0.0000000000000000" xyz="0.0000140964984894 0.0000135369240680 0.0194999724606101"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw2roll1.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000066229640201" ixy="0.0000000006443403" ixz="0.0000004281599824" iyy="0.0000072285959656" iyz="-0.0000000102551785" izz="0.0000027091891315"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="0.0006188660627231 0.0000135332347782 0.0193362217396498"/>
+      <mass value="0.0284688007086515"/>
+    </inertial>
+    <visual name="ID11">
+      <material name="microduck_nx23Material5"/>
+      <origin rpy="-1.5707962830835072 -0.0000002106004036 -1.5707963705062795" xyz="0.0145140960812569 -0.0000005547393367 0.0145140662790182"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ID11.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe6">
+      <material name="standardSurface1"/>
+      <origin rpy="-1.5707965532885657 0.0000000000000000 0.0000000000000000" xyz="0.0000140927731991 0.0000135377049401 -0.0000000298043665"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe6.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="yaw2roll1">
+      <material name="microduck_nx23Material31"/>
+      <origin rpy="-1.5707965532885657 0.0000000000000000 0.0000000000000000" xyz="0.0000140964984894 0.0000135369240680 0.0194999724606101"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw2roll1.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <link name="hip_roll_right_link">
+    <collision name="hip1.001">
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="-0.0067640874872503 0.0000140887091455 -0.0077500011009462"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hip1.001.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <inertia ixx="0.0000008658148394" ixy="-0.0000004163728196" ixz="0.0000000000110734" iyy="0.0000008971265711" iyz="0.0000000000004312" izz="0.0000013838756678"/>
+      <origin rpy="0.0000000000000000 0.0000000000000000 0.0000000000000000" xyz="-0.0102003905922174 0.0000141046793942 -0.0014561474090442"/>
+      <mass value="0.0089504001662135"/>
+    </inertial>
+    <visual name="hip1">
+      <material name="microduck_nx23Material28"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="-0.0067640874872503 0.0000140887091455 -0.0077500011009462"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hip1.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+    <visual name="pPipe8">
+      <material name="standardSurface1"/>
+      <origin rpy="-0.0000000754978862 -1.5707962649776577 0.0000000000000000" xyz="-0.0000140928169104 0.0000140965422007 0.0009999983000354"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pPipe8.stl" scale="0.0010000000474975 0.0010000000474975 0.0010000000474975"/>
+      </geometry>
+    </visual>
+  </link>
+  <material name="microduck_nx23Material0">
+    <color rgba="1.0000000000000000 0.1843137254901961 0.1843137254901961 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material2">
+    <color rgba="1.0000000000000000 0.6000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material26">
+    <color rgba="0.2000000000000000 0.2000000000000000 1.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material27">
+    <color rgba="0.8000000000000000 0.6000000000000000 0.2000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material28">
+    <color rgba="0.2000000000000000 0.2000000000000000 1.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material29">
+    <color rgba="0.5372549019607843 0.7098039215686275 1.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material3">
+    <color rgba="0.6117647058823530 0.6588235294117647 0.6666666666666666 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material30">
+    <color rgba="0.8823529411764706 0.9568627450980393 1.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material31">
+    <color rgba="1.0000000000000000 0.2274509803921569 0.8823529411764706 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material32">
+    <color rgba="0.8823529411764706 0.9568627450980393 1.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material33">
+    <color rgba="0.9490196078431372 0.9490196078431372 0.9490196078431372 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material34">
+    <color rgba="1.0000000000000000 0.4000000000000000 0.4000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material35">
+    <color rgba="0.9490196078431372 0.9490196078431372 0.9490196078431372 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material36">
+    <color rgba="0.0000000000000000 0.5843137254901961 0.4313725490196079 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material37">
+    <color rgba="0.0000000000000000 0.8039215686274510 0.5215686274509804 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material4">
+    <color rgba="0.2000000000000000 0.6000000000000000 1.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material42">
+    <color rgba="0.2823529411764706 0.5647058823529412 0.4117647058823529 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material44">
+    <color rgba="0.0000000000000000 0.2666666666666667 1.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material45">
+    <color rgba="0.0000000000000000 0.8117647058823529 0.8117647058823529 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material46">
+    <color rgba="1.0000000000000000 0.4000000000000000 0.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material48">
+    <color rgba="0.7098039215686275 0.7098039215686275 1.0000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material5">
+    <color rgba="0.2941176470588235 0.2941176470588235 0.2941176470588235 1.0000000000000000"/>
+  </material>
+  <material name="microduck_nx23Material7">
+    <color rgba="0.2000000000000000 0.2000000000000000 0.2000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="standardSurface1">
+    <color rgba="0.4000000000000000 0.4000000000000000 0.4000000000000000 1.0000000000000000"/>
+  </material>
+  <material name="standardSurface1.002">
+    <color rgba="0.4000000000000000 0.4000000000000000 0.4000000000000000 1.0000000000000000"/>
+  </material>
+</robot>

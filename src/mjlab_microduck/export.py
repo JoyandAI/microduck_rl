@@ -12,9 +12,11 @@ convert by hand.
 import os
 import re
 import sys
+from hashlib import sha256
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
+from xml.etree import ElementTree as ET
 
 import torch
 import tyro
@@ -28,6 +30,8 @@ from mjlab.utils.os import get_checkpoint_path, get_wandb_checkpoint_path
 from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wrappers import VideoRecorder
 from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
+
+from mjlab_microduck.robot.openmd_v2_constants import V2Family
 
 
 @dataclass(frozen=True)
@@ -263,8 +267,22 @@ def run_export(task_id: str, cfg: ExportConfig) -> ExportResult:
 
     runner.export_policy_to_onnx(path, filename)
 
-    metadata = get_base_metadata(runner.env.unwrapped, run_path=cfg.checkpoint_file)
+    run_label = cfg.wandb_run_path or resume_path.name
+    metadata = get_base_metadata(runner.env.unwrapped, run_path=run_label)
     metadata["task_id"] = task_id
+    robot = env_cfg.scene.entities["robot"]
+    if robot.articulation is not None:
+        motors = {getattr(act, "motor_name", None) for act in robot.articulation.actuators}
+        if len(motors) == 1 and None not in motors:
+            metadata["robot_servos"] = motors.pop()
+    family = getattr(robot.spec_fn, "__self__", None)
+    if isinstance(family, V2Family):
+        xml = family.robot_xml.read_bytes()
+        source = ET.fromstring(xml).find("./custom/text[@name='openmd_v2_urdf_sha256']")
+        if source is None:
+            raise ValueError(f"{family.robot_xml} lacks the source URDF hash")
+        metadata.update(mjcf_family=family.value, mjcf_sha256=sha256(xml).hexdigest(),
+                        urdf_sha256=source.attrib["data"])
     attach_metadata_to_onnx(onnx_path, metadata)
 
     print(f"Written {onnx_path}")

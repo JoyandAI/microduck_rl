@@ -1820,6 +1820,7 @@ def wheel_speed_reward(
     wheel_radius: float = 0.0175,
     vel_scale: float = 0.5,
     bidirectional: bool = False,
+    cmd_full_scale: float | None = None,
 ) -> torch.Tensor:
     """Reward wheel spin proportional to commanded push.
 
@@ -1831,6 +1832,10 @@ def wheel_speed_reward(
     - ``bidirectional=True``: reward wheel spin in the COMMANDED direction —
       forward for cmd_x > 0, backward for cmd_x < 0 — with magnitude |cmd_x|.
       Lets cmd_x < 0 mean "go backward" instead of "brake".
+    - ``cmd_full_scale``: if set, scale saturates at this |cmd_x| instead of
+      staying linear in |cmd_x|. Deployment commands around 0.3 then pay the
+      same skating mass as a full-stick 0.6, so standing still cannot beat
+      wheel_speed at mid-range joystick.
     """
     cmd_x = env.command_manager.get_command(command_name)[:, 0]  # (B,)
 
@@ -1845,11 +1850,37 @@ def wheel_speed_reward(
     forward_omega = (vel[:, lf_ids[0]] + vel[:, lr_ids[0]] + vel[:, rf_ids[0]] + vel[:, rr_ids[0]]) / 4.0
 
     omega_scale = vel_scale / wheel_radius
+    if cmd_full_scale is None:
+        scale = torch.abs(cmd_x) if bidirectional else torch.clamp(cmd_x, min=0.0)
+    else:
+        scale = torch.clamp(torch.abs(cmd_x) / cmd_full_scale, max=1.0)
+        if not bidirectional:
+            scale = scale * (cmd_x > 0.0).float()
     if bidirectional:
         # spin aligned with the command sign (fwd for +, back for -)
         aligned = torch.sign(cmd_x) * forward_omega
-        return torch.abs(cmd_x) * torch.tanh(torch.clamp(aligned, min=0.0) / omega_scale)
-    return torch.clamp(cmd_x, min=0.0) * torch.tanh(torch.clamp(forward_omega, min=0.0) / omega_scale)
+        return scale * torch.tanh(torch.clamp(aligned, min=0.0) / omega_scale)
+    return scale * torch.tanh(torch.clamp(forward_omega, min=0.0) / omega_scale)
+
+
+def hip_roll_stroke_reward(
+    env: ManagerBasedRlEnv,
+    command_name: str,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(r".*hip_roll.*",)),
+    cmd_gate: float = 0.15,
+    vel_scale: float = 2.0,
+) -> torch.Tensor:
+    """Pay hip-roll motion while a push is commanded.
+
+    KissQy-scale swizzle opens the hourglass immediately; V2's standing stack
+    otherwise wins until |cmd| hits 0.6. Gated off at idle so rest does not
+    farm a static splay.
+    """
+    cmd_x = env.command_manager.get_command(command_name)[:, 0]
+    asset: Entity = env.scene[asset_cfg.name]
+    stroke = asset.data.joint_vel[:, asset_cfg.joint_ids].abs().mean(dim=1)
+    gate = (cmd_x.abs() > cmd_gate).float()
+    return gate * torch.tanh(stroke / vel_scale)
 
 
 def coasting_reward(
@@ -4365,12 +4396,22 @@ def set_face_down_orientation(
     env.sim.data.qvel[env_ids, :6] = 0.0
 
 
+def _roll_supine(quat: torch.Tensor, max_angle: float) -> torch.Tensor:
+    # Body Z is the horizontal spine when supine. Right-multiply in the body frame.
+    half_angle = (torch.rand(len(quat), device=quat.device) - 0.5) * max_angle
+    ct, st = torch.cos(half_angle), torch.sin(half_angle)
+    w, x, y, z = quat.unbind(1)
+    return torch.stack((w*ct-z*st, x*ct+y*st, y*ct-x*st, w*st+z*ct), dim=1)
+
+
 def set_random_prone_orientation(
     env: ManagerBasedRlEnv,
     env_ids: torch.Tensor,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
     face_down_prob: float = 0.5,
     side_prob: float = 0.0,
+    belly_to_supine_prob: float = 0.0,
+    supine_roll_max: float = 0.0,
 ):
     """Randomly initialize each env lying down, with random yaw.
 
@@ -4409,6 +4450,9 @@ def set_random_prone_orientation(
     mask = torch.rand(num, device=env.device) < face_down_prob  # True → face-down
     new_quat = torch.where(mask.unsqueeze(1), face_down, face_up)
     new_quat = torch.where(side_mask.unsqueeze(1), on_side, new_quat)
+    if belly_to_supine_prob > 0:
+        near_supine = (~side_mask) & mask & (torch.rand(num, device=env.device) < belly_to_supine_prob)
+        new_quat = torch.where(near_supine[:, None], _roll_supine(face_up, supine_roll_max), new_quat)
 
     env.sim.data.qpos[env_ids, 3:7] = new_quat
     env.sim.data.qvel[env_ids, :6] = 0.0
@@ -4507,24 +4551,7 @@ def set_random_ground_state(
     # annealing schedule is needed, and varied post-fall poses are realistic
     # DR for deployment anyway.
     if face_up_roll_max > 0.0:
-        theta = (torch.rand(num, device=env.device) * 2 - 1) * face_up_roll_max
-        ct = torch.cos(theta * 0.5)
-        st = torch.sin(theta * 0.5)
-        # Log-roll = rotation about the body's LONG axis, which is body z (the
-        # spine: trunk z is up when standing → horizontal when lying). NOT body
-        # x — supine leaves body x pointing skyward, so an x-roll would only
-        # spin the robot in place like the yaw noise already does.
-        # Body-frame rotation → right-multiply: q_fu ⊗ [ct, 0, 0, st].
-        w, x, y, z = face_up[:, 0], face_up[:, 1], face_up[:, 2], face_up[:, 3]
-        face_up = torch.stack(
-            [
-                w * ct - z * st,
-                x * ct + y * st,
-                y * ct - x * st,
-                w * st + z * ct,
-            ],
-            dim=1,
-        )
+        face_up = _roll_supine(face_up, face_up_roll_max)
 
     # Sitting and standing share the same upright orientation (identity + optional
     # ±sitting_tilt_max); they differ only in trunk height and joint pose.
@@ -4696,6 +4723,8 @@ def maybe_set_random_prone_orientation(
     so3_extra_z: float = 0.04,
     sit_prob: float = 0.0,
     sit_params: Optional[dict] = None,
+    belly_to_supine_prob: float = 0.0,
+    supine_roll_max: float = 0.0,
 ):
     """Reset event that overrides orientation to prone with probability `prone_prob`.
 
@@ -4759,7 +4788,8 @@ def maybe_set_random_prone_orientation(
     sit_selected = env_ids_t[(u >= prone_prob + crouch_prob) & (u < prone_prob + crouch_prob + sit_prob)]
     if len(selected) > 0:
         set_random_prone_orientation(
-            env, selected, asset_cfg=asset_cfg, face_down_prob=face_down_prob, side_prob=side_prob
+            env, selected, asset_cfg=asset_cfg, face_down_prob=face_down_prob, side_prob=side_prob,
+            belly_to_supine_prob=belly_to_supine_prob, supine_roll_max=supine_roll_max,
         )
         # Override z so the prone body has head/neck clearance when settling.
         z = torch.rand(len(selected), device=env.device) * (prone_z_max - prone_z_min) + prone_z_min
@@ -5508,6 +5538,7 @@ def forward_lean_reward(
     command_name: str,
     target_pitch: float = 0.08,
     std: float = 0.08,
+    vel_gate: float = 0.0,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", body_names=("trunk_base",)),
 ) -> torch.Tensor:
     """Reward leaning slightly forward when pushing, to counteract the backward
@@ -5517,11 +5548,16 @@ def forward_lean_reward(
       forward_lean = -gravity_b[:, 0]  (positive when leaning forward)
 
     Only fires when cmd_x > 0. Peaks at target_pitch radians of forward lean.
+    ``vel_gate`` > 0 also requires body-frame forward speed, so a mid-command
+    nod without skating cannot collect this term.
     """
     asset: Entity = env.scene[asset_cfg.name]
     cmd_x = env.command_manager.get_command(command_name)[:, 0]
     forward_lean = asset.data.projected_gravity_b[:, 0]
     push = torch.clamp(cmd_x, min=0.0)
+    if vel_gate > 0.0:
+        vx = torch.nan_to_num(asset.data.root_link_lin_vel_b[:, 0], nan=0.0)
+        push = push * (vx > vel_gate).float()
     return push * torch.exp(-((forward_lean - target_pitch) ** 2) / (std ** 2))
 
 

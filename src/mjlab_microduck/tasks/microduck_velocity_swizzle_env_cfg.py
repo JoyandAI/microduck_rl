@@ -11,9 +11,16 @@ The base roller recipe naturally converges to a swizzle, so we reuse the stride 
 `--roller`) and only swap the reward recipe:
   - REMOVE the anti-swizzle / stride terms.
   - ADD leg_symmetry (legs mirror) + grounded (both blades down).
+
+V2 vs KissQy: the reward *table* matches, but V2 is ~818 g with a 14.1 cm stand
+height. Linear ``|cmd| * wheel_speed`` plus a 6-point standing stack made skating
+lose until vx=0.6. Adjustable robot/reward quality (height band, mass DR, command
+scale, delayed smoothness) is applied here so a 0.3 stick already pays to skate,
+with KissQy-scale hip-roll amplitude even if the first push is tippy.
 """
 
 import dataclasses
+import math
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.managers import CurriculumTermCfg, ObservationTermCfg, RewardTermCfg
@@ -58,9 +65,62 @@ def make_microduck_velocity_swizzle_env_cfg(play: bool = False) -> ManagerBasedR
     # range symmetrised so forward and backward get equal push range. To stop, command
     # cmd_x ~ 0 (coast). grounded uses |cmd_x| so it holds the blades down both ways.
     cfg.rewards["wheel_speed"].params["bidirectional"] = True
+    # Saturate the |cmd| scale at 0.25 so vx=0.3 already pays the full wheel_speed
+    # mass (10). Linear |cmd| made standing (pose+upright+height ≈ 6) win until 0.6.
+    cfg.rewards["wheel_speed"].params["cmd_full_scale"] = 0.25
     if "braking" in cfg.rewards:
         del cfg.rewards["braking"]
-    cfg.commands["twist"].ranges.lin_vel_x = (-0.6, 0.6)
+    # V2 stand trunk z is 0.141 m; the V1 9.35–12.35 cm band punished standing tall.
+    cfg.rewards["com_height_target"].params["target_height_min"] = 0.120
+    cfg.rewards["com_height_target"].params["target_height_max"] = 0.155
+    # Lean only counts once the body is actually moving — otherwise vx=0.54 nods
+    # to ~11° and farms forward_lean without opening the hourglass.
+    cfg.rewards["forward_lean"].params["vel_gate"] = 0.05
+    cfg.rewards["hip_roll_stroke"] = RewardTermCfg(
+        func=microduck_mdp.hip_roll_stroke_reward,
+        weight=2.0,
+        params={
+            "command_name": "twist",
+            "cmd_gate": 0.15,
+            "vel_scale": 2.0,
+            "asset_cfg": SceneEntityCfg("robot", joint_names=(r".*hip_roll.*",)),
+        },
+    )
+    # Include KissQy-like lighter robots in DR (V1 ~80–90 % of V2 mass) without
+    # changing the CAD payload.
+    if "randomize_mass_inertia" in cfg.events:
+        cfg.events["randomize_mass_inertia"].params["alpha_range"] = (
+            math.log(0.80) / 2.0,
+            math.log(1.05) / 2.0,
+        )
+    # Keep amplitude alive until the hourglass exists; -2.0 at iter 500 was a
+    # motion blocker on the heavier V2.
+    cfg.rewards["action_rate_l2"].weight = -0.5
+    cfg.curriculum["action_rate_weight"] = CurriculumTermCfg(
+        func=microduck_mdp.reward_weight,
+        params={
+            "reward_name": "action_rate_l2",
+            "weight_stages": [
+                {"step": 0, "weight": -0.5},
+                {"step": 2000 * 24, "weight": -1.0},
+                {"step": 4000 * 24, "weight": -1.5},
+            ],
+        },
+    )
+    # Force skating speeds first (deployment lives at 0.2–0.5), then open reverse
+    # and near-zero. Uniform ±0.6 made "stand still" the cheap policy for most cmds.
+    cfg.commands["twist"].ranges.lin_vel_x = (0.25, 0.6)
+    cfg.curriculum["command_vel_x"] = CurriculumTermCfg(
+        func=microduck_mdp.velocity_command_range_curriculum,
+        params={
+            "command_name": "twist",
+            "stages": [
+                {"step": 0, "lin_vel_x": (0.25, 0.6), "lin_vel_y": (0.0, 0.0), "ang_vel_z": (-0.5, 0.5)},
+                {"step": 2000 * 24, "lin_vel_x": (0.15, 0.6), "lin_vel_y": (0.0, 0.0), "ang_vel_z": (-0.5, 0.5)},
+                {"step": 4000 * 24, "lin_vel_x": (-0.6, 0.6), "lin_vel_y": (0.0, 0.0), "ang_vel_z": (-0.5, 0.5)},
+            ],
+        },
+    )
 
     # --- Heading curriculum: go STRAIGHT first, then FOLLOW a commanded direction ---
     # The stride env disabled heading (ang_vel_z=(0,0), heading_hold, no heading_tracking).

@@ -1,0 +1,110 @@
+{
+  "hardware_revision": "OpenMD_V2",
+  "urdf_by_variant": {
+    "walk": "walk/urdf/microduck v2.urdf",
+    "roller": "roller/urdf/microduck v2 roller.urdf"
+  },
+  "reference_frame": "Base frame at model zero. The sign maps each delivered CAD joint into the V2 policy and controller coordinates. Verify hardware offsets and signs at HOME.",
+  "policy_joints": [
+    {
+      "name": "left_hip_yaw",
+      "urdf_joint": "hip_yaw_left_link_joint",
+      "bus_id": 20,
+      "cad_to_control_axis_sign": 1
+    },
+    {
+      "name": "left_hip_roll",
+      "urdf_joint": "hip_roll_left_link_joint",
+      "bus_id": 21,
+      "cad_to_control_axis_sign": 1
+    },
+    {
+      "name": "left_hip_pitch",
+      "urdf_joint": "upper_leg_left_link_joint",
+      "bus_id": 22,
+      "cad_to_control_axis_sign": -1
+    },
+    {
+      "name": "left_knee",
+      "urdf_joint": "leg_left_link_joint",
+      "bus_id": 23,
+      "cad_to_control_axis_sign": 1
+    },
+    {
+      "name": "left_ankle",
+      "urdf_joint": "foot_left_link_joint",
+      "bus_id": 24,
+      "cad_to_control_axis_sign": 1
+    },
+    {
+      "name": "neck_pitch",
+      "urdf_joint": "neck_link_joint",
+      "bus_id": 30,
+      "cad_to_control_axis_sign": -1
+    },
+    {
+      "name": "head_pitch",
+      "urdf_joint": "head_pitch_link_joint",
+      "bus_id": 31,
+      "cad_to_control_axis_sign": 1
+    },
+    {
+      "name": "head_yaw",
+      "urdf_joint": "head_yaw_link_joint",
+      "bus_id": 32,
+      "cad_to_control_axis_sign": -1
+    },
+    {
+      "name": "head_roll",
+      "urdf_joint": "head_roll_link_joint",
+      "bus_id": 33,
+      "cad_to_control_axis_sign": -1
+    },
+    {
+      "name": "right_hip_yaw",
+      "urdf_joint": "hip_yaw_right_link_joint",
+      "bus_id": 10,
+      "cad_to_control_axis_sign": 1
+    },
+    {
+      "name": "right_hip_roll",
+      "urdf_joint": "hip_roll_right_link_joint",
+      "bus_id": 11,
+      "cad_to_control_axis_sign": 1
+    },
+    {
+      "name": "right_hip_pitch",
+      "urdf_joint": "upper_leg_right_link_joint",
+      "bus_id": 12,
+      "cad_to_control_axis_sign": -1
+    },
+    {
+      "name": "right_knee",
+      "urdf_joint": "leg_right_link_joint",
+      "bus_id": 13,
+      "cad_to_control_axis_sign": 1
+    },
+    {
+      "name": "right_ankle",
+      "urdf_joint": "foot_right_link_joint",
+      "bus_id": 14,
+      "cad_to_control_axis_sign": 1
+    }
+  ],
+  "auxiliary_joints": [
+    {
+      "name": "mouth",
+      "urdf_joint": "yaw_link_joint",
+      "bus_id": 34
+    }
+  ],
+  "passive_joints_by_variant": {
+    "walk": [],
+    "roller": [
+      "tire_r_1_link_joint",
+      "tire_r_2_link_joint",
+      "tire_l_1_link_joint",
+      "tire_l_2_link_joint"
+    ]
+  }
+}

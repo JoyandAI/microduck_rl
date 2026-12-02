@@ -41,6 +41,7 @@ Mirroring rules (left-right reflection about the sagittal plane):
 
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 from tensordict import TensorDict
 from mjlab.rl import RslRlPpoAlgorithmCfg
@@ -167,3 +168,15 @@ def microduck_vel_symmetry(
         aug_actions = torch.cat([actions, actions_sym], dim=0)
 
     return aug_obs, aug_actions
+
+
+def mirror_actor_obs(obs):
+    """Left-right mirror of a 61-D actor observation (numpy, last axis)."""
+    obs = np.asarray(obs)
+    return obs[..., _OBS_PERM] * np.asarray(_OBS_SIGN, dtype=obs.dtype)
+
+
+def mirror_actions(actions):
+    """Left-right mirror of a 14-D joint action (numpy, last axis)."""
+    actions = np.asarray(actions)
+    return actions[..., _JOINT_PERM] * np.asarray(_JOINT_SIGN, dtype=actions.dtype)

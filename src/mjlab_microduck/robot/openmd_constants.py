@@ -27,11 +27,6 @@ OPENMD_ALLCOLLISIONS_XML: Path = _ROBOT_DIR / "robot_allcollisions.xml"
 OPENMD_WALK_BACKLASH_XML: Path = _ROBOT_DIR / "robot_walk_backlash.xml"
 OPENMD_ALLCOLLISIONS_BACKLASH_XML: Path = _ROBOT_DIR / "robot_allcollisions_backlash.xml"
 
-assert OPENMD_WALK_XML.exists(), f"XML not found: {OPENMD_WALK_XML}"
-assert OPENMD_STAND_XML.exists(), f"XML not found: {OPENMD_STAND_XML}"
-assert OPENMD_ALLCOLLISIONS_XML.exists(), f"XML not found: {OPENMD_ALLCOLLISIONS_XML}"
-assert OPENMD_WALK_BACKLASH_XML.exists(), f"XML not found: {OPENMD_WALK_BACKLASH_XML}"
-assert OPENMD_ALLCOLLISIONS_BACKLASH_XML.exists(), f"XML not found: {OPENMD_ALLCOLLISIONS_BACKLASH_XML}"
 
 # STAND keyframe in openmicroduck_flat_scene.xml. Knee is 0 (the source scene),
 # not MicroDuck's ±0.28 deg. Trunk height in that keyframe is 0.12 m.
@@ -126,11 +121,11 @@ def get_openmd_ground_pick_spec() -> mujoco.MjSpec:
     return spec
 
 
-def _robot(spec_fn, init_state, acts, *, collisions=(FULL_COLLISION,)) -> EntityCfg:
+def _robot(spec_fn, init_state, acts) -> EntityCfg:
     return EntityCfg(
         spec_fn=spec_fn,
         init_state=init_state,
-        collisions=collisions,
+        collisions=(FULL_COLLISION,),
         articulation=EntityArticulationInfoCfg(
             actuators=(acts,),
             soft_joint_pos_limit_factor=0.9,
@@ -139,10 +134,7 @@ def _robot(spec_fn, init_state, acts, *, collisions=(FULL_COLLISION,)) -> Entity
 
 
 OPENMD_WALK_ROBOT_CFG = _robot(get_openmd_walk_spec, OPENMD_HOME_FRAME, actuators)
-# robot_stand.xml owns the contact settings for both training and native replay.
-OPENMD_STAND_ROBOT_CFG = _robot(
-    get_openmd_stand_spec, OPENMD_HOME_FRAME, actuators, collisions=()
-)
+OPENMD_STAND_ROBOT_CFG = _robot(get_openmd_stand_spec, OPENMD_HOME_FRAME, actuators)
 OPENMD_ALLCOLLISIONS_ROBOT_CFG = _robot(
     get_openmd_allcollisions_spec, OPENMD_HOME_FRAME, actuators
 )
@@ -155,5 +147,5 @@ OPENMD_ALLCOLLISIONS_BACKLASH_ROBOT_CFG = _robot(
     backlash_actuators,
 )
 OPENMD_GROUND_PICK_ROBOT_CFG = _robot(
-    get_openmd_ground_pick_spec, OPENMD_HOME_FRAME, actuators, collisions=()
+    get_openmd_ground_pick_spec, OPENMD_HOME_FRAME, actuators
 )

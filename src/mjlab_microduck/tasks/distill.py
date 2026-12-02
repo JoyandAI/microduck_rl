@@ -46,9 +46,12 @@ Obs-contract dependencies (61D actor obs, see AGENTS.md): projected gravity at
 from __future__ import annotations
 
 import copy
+import hashlib
+import io
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 import torch
 from rsl_rl.algorithms import PPO
 from tensordict import TensorDict
@@ -225,6 +228,21 @@ def load_expert_from(actor: torch.nn.Module, state_dict: dict) -> torch.nn.Modul
     return expert
 
 
+def load_supine_demonstrations(
+    path: str | Path, fingerprint: str, device: str | torch.device,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    raw = Path(path).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != fingerprint:
+        raise ValueError("Supine demonstration hash mismatch")
+    with np.load(io.BytesIO(raw), allow_pickle=False) as data:
+        obs, actions = data["obs"], data["actions"]
+    if not (obs.ndim == 2 and len(obs) and obs.shape[1] == 61 and actions.shape == (len(obs), 14)):
+        raise ValueError("Expected paired [N,61] observations and [N,14] actions")
+    if any(a.dtype != np.float32 or not np.isfinite(a).all() for a in (obs, actions)):
+        raise ValueError("Expected finite float32 supine demonstrations")
+    return torch.from_numpy(obs).to(device), torch.from_numpy(actions).to(device)
+
+
 def _resolve_checkpoint(bc_cfg: dict, prefix: str = "") -> Path | None:
     """Local ``<prefix>checkpoint_path`` if given, else download ``<prefix>wandb_run_path``."""
     if bc_cfg.get(f"{prefix}checkpoint_path"):
@@ -245,7 +263,14 @@ class PpoWithExpertBc(PPO):
         self.bc_cfg = bc_cfg
         self.expert = None
         self.anchor = None
+        self.supine_demo = None
         if bc_cfg:
+            if bc_cfg.get("supine_demo_path") is not None:
+                if not 0 < bc_cfg["supine_demo_fraction"] < 1:
+                    raise ValueError("Supine demonstration sample fraction must be in (0,1)")
+                self.supine_demo = load_supine_demonstrations(
+                    bc_cfg["supine_demo_path"], bc_cfg["supine_demo_sha256"], self.device
+                )
             ckpt = torch.load(_resolve_checkpoint(bc_cfg), map_location=self.device, weights_only=False)
             self.expert = load_expert_from(self.actor, ckpt["actor_state_dict"]).to(self.device)
             anchor_path = _resolve_checkpoint(bc_cfg, "anchor_") if bc_cfg.get("anchor_coef", 0.0) > 0 else None
@@ -261,6 +286,19 @@ class PpoWithExpertBc(PPO):
                 f"walk anchor {'ON on tilt<' + str(bc_cfg['anchor_tilt_deg']) + '° coef=' + str(bc_cfg['anchor_coef']) if self.anchor is not None else 'OFF'}; "
                 f"lr={bc_cfg['learning_rate']} epochs={bc_cfg['epochs']} mini_batches={bc_cfg['mini_batches']} min_mb={bc_cfg.get('min_mini_batch', 1)}"
             )
+
+    def save(self) -> dict:
+        state = super().save()
+        if self.expert is not None:
+            state["bc_optimizer_state_dict"] = self.bc_optimizer.state_dict()
+        return state
+
+    def load(self, loaded_dict: dict, load_cfg: dict | None, strict: bool) -> bool:
+        iteration = super().load(loaded_dict, load_cfg, strict)
+        if (self.expert is not None and "bc_optimizer_state_dict" in loaded_dict
+                and (load_cfg is None or load_cfg.get("optimizer"))):
+            self.bc_optimizer.load_state_dict(loaded_dict["bc_optimizer_state_dict"])
+        return iteration
 
     # ── BC pass ───────────────────────────────────────────────────────────────
 
@@ -286,6 +324,14 @@ class PpoWithExpertBc(PPO):
                  "expert_bc_body_teach_frac": body_teach.float().mean().item(),
                  "expert_bc_turn_free_frac": turn_free.float().mean().item()}
         tilted = fallen_mask_from_obs(flat, gsl, cfg.get("expert_mask_tilt_deg", 75.0)) & fallen  # expert_mask_cols rows
+        if self.supine_demo is not None:
+            g = torch.nn.functional.normalize(flat[:, gsl[0]:gsl[1]], dim=1)
+            supine = fallen & (g[:, 0] < -.5) & (-g[:, 0] > g[:, 1].abs())
+            tilted = tilted & ~supine
+            stats["expert_bc_supine_frac"] = supine.float().mean().item()
+            stats["expert_bc_supine_rmse"] = 0.
+            stats["expert_bc_demo_fraction"] = 0.
+            stats["expert_bc_demo_mse"] = 0.
         fallen = fallen | body_teach
         if fallen.sum().item() < cfg["min_samples"]:
             fallen = torch.zeros_like(fallen)  # too few fallen frames: anchor-only pass (or nothing)
@@ -314,6 +360,15 @@ class PpoWithExpertBc(PPO):
                                                 cfg["anchor_yaw_remap"])
                     anc_td = _with_flat(anc_td, groups, anc_flat)
                 target[~fallen] = self.anchor(anc_td)
+            if self.supine_demo is not None:
+                supine_rows = (supine[idx] & fallen).nonzero().flatten()
+                if supine_rows.numel():
+                    stats["expert_bc_supine_rmse"] = (self.actor(obs_td[supine_rows]) - target[supine_rows]).square().mean().sqrt().item()
+                demo_x, demo_y = self.supine_demo
+                sizes = [obs_td[group].shape[-1] for group in groups]
+                demo_obs = TensorDict(dict(zip(groups, demo_x.split(sizes, dim=1), strict=True)), batch_size=[len(demo_x)])
+                demo_total = torch.zeros((), device=self.device)
+                demo_count = 0
         n = idx.numel()
         mb = max(cfg.get("min_mini_batch", 1), n // cfg["mini_batches"])
         total = 0.0
@@ -324,6 +379,14 @@ class PpoWithExpertBc(PPO):
                 sel = perm[s:s + mb]
                 pred = self.actor(obs_td[sel])
                 loss = (weight[sel] * (pred - target[sel]).pow(2).mean(dim=1)).mean()
+                if self.supine_demo is not None:
+                    fraction = cfg["supine_demo_fraction"]
+                    count = max(1, round(len(sel) * fraction / (1 - fraction)))
+                    chosen = torch.randint(len(demo_y), (count,), device=self.device)
+                    demo_loss = (self.actor(demo_obs[chosen]) - demo_y[chosen]).square().mean()
+                    loss = torch.lerp(loss, demo_loss, count / (count + len(sel)))
+                    demo_total += count * demo_loss.detach()
+                    demo_count += count
                 self.bc_optimizer.zero_grad()
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.actor.parameters(), self.max_grad_norm)
@@ -331,6 +394,9 @@ class PpoWithExpertBc(PPO):
                 total += loss.item()
                 steps += 1
         stats["expert_bc"] = total / max(steps, 1)
+        if self.supine_demo is not None:
+            stats["expert_bc_demo_mse"] = (demo_total / demo_count).item()
+            stats["expert_bc_demo_fraction"] = demo_count / (demo_count + n * cfg["epochs"])
         return stats
 
     def update(self) -> dict[str, float]:
