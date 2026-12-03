@@ -242,7 +242,7 @@ def main():
         parser.error("--timeout must be at least 30 seconds")
     for tool in ("xvfb-run", "Xvfb", "xauth", "xdotool", "xkbcomp"):
         if not shutil.which(tool):
-            parser.error(f"Missing {tool}. Install the display packages in docs/01-windows.md")
+            parser.error(f"Missing {tool}. Install the display packages in docs/01-linux.md")
     if args.out.exists():
         parser.error(f"Choose a new output directory: {args.out}")
     from onnxruntime import InferenceSession, SessionOptions

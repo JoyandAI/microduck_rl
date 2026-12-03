@@ -1,10 +1,10 @@
 # OpenMicroDuck · OpenMD V2 强化学习
 
-首次使用，按顺序跟练前两册。先用示例 Walk 观察走停，再训练自己的平足行走策略。第三册用于查配方和测试。想训练起身、联合走站或轮滑等动作，按第四册操作。
+在 Linux 上训练平足 Walk、导出 ONNX 并向 Linux 控制板交付策略；MuJoCo 回放可选 Linux 或 Windows。首次使用按顺序跟练前两册，从示例策略、5 轮冒烟到正式训练。第三册用于查配方和测试，第四册讲起身、联合走站、轮滑等其他动作。
 
 | 教程 | 在线阅读 | 下载阅读 |
 | --- | --- | --- |
-| 训练环境配置（Windows） | [Markdown](docs/01-windows.md) | [PDF](docs/01-windows.pdf) |
+| 训练环境配置（Linux） | [Markdown](docs/01-linux.md) | [PDF](docs/01-linux.pdf) |
 | OpenMD V2 训练与仿真推理 | [Markdown](docs/02-训练与仿真推理.md) | [PDF](docs/02-训练与仿真推理.pdf) |
 | 任务配方和测试 | [Markdown](docs/03-recipes.md) | [PDF](docs/03-recipes.pdf) |
 | 其他模型训练教程 | [Markdown](docs/04-其他模型训练教程.md) | [PDF](docs/04-其他模型训练教程.pdf) |

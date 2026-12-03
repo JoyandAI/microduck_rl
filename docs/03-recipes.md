@@ -1,6 +1,6 @@
 # OpenMicroDuck V2 任务配方与测试
 
-第一次训练请先完成 [OpenMD V2 训练与仿真推理](02-训练与仿真推理.md)。本册用于查配方和验收项。分步训练见[第四册《其他模型训练教程》](04-其他模型训练教程.md)。命令在工程根目录的 PowerShell 中运行。
+第一次训练请先完成 [OpenMD V2 训练与仿真推理](02-训练与仿真推理.md)。本册用于查配方和验收项。分步训练见[第四册《其他模型训练教程》](04-其他模型训练教程.md)。训练、导出和测试在工程根目录的 Linux Bash 中运行。图形回放请用 Linux 桌面或 Windows 桌面，环境准备见[第一册](01-linux.md)，两端回放命令见[第二册](02-训练与仿真推理.md)第 7 节。
 
 ## 01　先选任务、场景和训练起点
 
@@ -24,9 +24,9 @@
 
 以右踢为例。先打印任务工厂实际生成的配置。奖励表显示训练开始时的权重，课程中的阶段设置还会调整权重或采样范围。
 
-```powershell
-$py = ".\.venv\Scripts\python.exe"
-@'
+```bash
+source .venv/bin/activate
+python - <<'PY'
 from mjlab_microduck.tasks.openmd_v2_env_cfg import TASKS
 t = next(t for t in TASKS if t.name == "BallKick-Flat-Right")
 env, agent = t.env_cfg(False), t.rl_cfg()
@@ -36,7 +36,7 @@ for name, term in env.rewards.items():
     if term is not None:
         print(name, term.weight)
 print("curriculum", list(env.curriculum))
-'@ | & $py -
+PY
 ```
 
 **右踢奖励。** `ball_forward_velocity` 权重 12，鼓励把球向前踢。`ball_speed_overshoot` 权重 −4，限制超出目标的球速。`support_foot_grounded` 权重 2，鼓励左脚承重。[踢球配方](../src/mjlab_microduck/tasks/microduck_ball_kick_env_cfg.py) · [奖励函数](../src/mjlab_microduck/tasks/mdp.py)
@@ -47,31 +47,38 @@ print("curriculum", list(env.curriculum))
 
 ## 03　怎样训练其余平足动作
 
-下面以右踢从零开始。先做碰撞审计，再冒烟。确认日志正常、PT 能回放后运行最后一条。换项目时同时替换任务名、实验名和预算。
+下面以右踢从零开始。先做碰撞审计，再冒烟。记下本次 PT 路径，用桌面回放确认训练场景后再开始正式训练。换项目时同时替换任务名、实验名和预算。
 
-```powershell
-$task = "Mjlab-BallKick-Flat-Right-OpenMD-V2"
-$py = ".\.venv\Scripts\python.exe"
-$train = ".\.venv\Scripts\train.exe"
-& $py scripts/check_openmd_v2_training.py --task $task --mode both
-if ($LASTEXITCODE) { throw "场景检查失败" }
-$env:MICRODUCK_WARM_START = "0"
-$env:MICRODUCK_TASK_NAMED_RUNS = "0"
-$tag = "kick-check-" + [guid]::NewGuid().ToString("N")
-& $train $task --gpu-ids '[0]' --env.scene.num-envs 64 `
-  --agent.max-iterations 5 --agent.save-interval 5 `
-  --agent.logger tensorboard --agent.run-name $tag
-if ($LASTEXITCODE) { throw "右踢冒烟失败" }
-$exp = "logs/rsl_rl/openmd_v2_ballkick_flat_right"
-$dirs = @(Get-ChildItem $exp -Directory -Filter "*_$tag")
-if ($dirs.Count -ne 1) { throw "无法定位本次右踢冒烟" }
-$pt = Join-Path $dirs[0].FullName "model_4.pt"
-if (!(Test-Path $pt -PathType Leaf)) { throw "缺少本次 PT" }
-& .\.venv\Scripts\play.exe $task --checkpoint-file $pt `
-  --num-envs 1 --device cpu --viewer native
-if ($LASTEXITCODE) { throw "PT 回放失败" }
-& $train $task --gpu-ids '[0]' --env.scene.num-envs 4096 `
-  --agent.max-iterations 4000 --agent.logger tensorboard `
+```bash
+set -euo pipefail
+source .venv/bin/activate
+export CUDA_VISIBLE_DEVICES=0 MICRODUCK_WARM_START=0
+export MICRODUCK_TASK_NAMED_RUNS=0
+unset MICRODUCK_RUN_DIR_NAME
+task=Mjlab-BallKick-Flat-Right-OpenMD-V2
+exp=logs/rsl_rl/openmd_v2_ballkick_flat_right
+tag="kick-check-$(python -c 'import uuid; print(uuid.uuid4().hex)')"
+python scripts/check_openmd_v2_training.py --task "$task" --mode both
+train "$task" --gpu-ids '[0]' --env.scene.num-envs 64 \
+  --agent.max-iterations 5 --agent.save-interval 5 \
+  --agent.logger tensorboard --agent.run-name "$tag"
+shopt -s nullglob
+runs=("$exp"/*_"$tag")
+[[ ${#runs[@]} == 1 ]]
+pt="${runs[0]}/model_4.pt"
+test -s "$pt"
+printf '%s\n' "$pt"
+```
+
+在有桌面的 Linux 机器打开这一份 PT。若另开终端或下载到另一台机器，请激活相同版本的工程环境，重新设置 `task` 和 `pt`。Windows 桌面使用第二册第 7 节的回放入口。看到球和机器人正常加载后，再回原训练终端运行正式训练命令。
+
+```bash
+play "$task" --checkpoint-file "$pt" --num-envs 1 --device cpu --viewer native
+```
+
+```bash
+train "$task" --gpu-ids '[0]' --env.scene.num-envs 4096 \
+  --agent.max-iterations 4000 --agent.logger tensorboard \
   --agent.run-name kick-base
 ```
 
@@ -98,29 +105,33 @@ if ($LASTEXITCODE) { throw "PT 回放失败" }
 
 ## 05　用两份自训 PT 训练学生
 
-在同一个 PowerShell 窗口分段运行。输入两位教师的 PT 路径。先检查起身教师能否在 VelStand 场景中从九种仰卧姿态恢复，并生成示范。若有姿态失败，先回放该姿态、调整教师，再生成示范。[示范生成器](../scripts/build_v2_supine_demos.py) · [三阶段入口](../scripts/train_velstand.py)
+在同一个 Bash 终端分段运行。输入两位教师的 PT 路径。先检查起身教师能否在 VelStand 场景中从九种仰卧姿态恢复，并生成示范。若有姿态失败，先回放该姿态、调整教师，再生成示范。[示范生成器](../scripts/build_v2_supine_demos.py) · [三阶段入口](../scripts/train_velstand.py)
 
-```powershell
-$py = ".\.venv\Scripts\python.exe"
-$s = "scripts/train_velstand.py"
-$env:OPENMD_V2_WALK_TEACHER = Read-Host "Walk PT"
-$env:OPENMD_V2_STAND_TEACHER = Read-Host "StandUp PT"
-$teachers = @("--walk", $env:OPENMD_V2_WALK_TEACHER,
-              "--stand", $env:OPENMD_V2_STAND_TEACHER)
-& $py scripts/build_v2_supine_demos.py `
-  --stand $env:OPENMD_V2_STAND_TEACHER --output logs/demos.npz
-& $py $s base @teachers --total 5 --num-envs 64 --out logs/check
+```bash
+set -euo pipefail
+source .venv/bin/activate
+read -r -p 'Walk teacher PT: ' OPENMD_V2_WALK_TEACHER
+read -r -p 'StandUp teacher PT: ' OPENMD_V2_STAND_TEACHER
+export OPENMD_V2_WALK_TEACHER OPENMD_V2_STAND_TEACHER
+teachers=(--walk "$OPENMD_V2_WALK_TEACHER" --stand "$OPENMD_V2_STAND_TEACHER")
+mkdir -p logs
+root=$(mktemp -d -p logs velstand-XXXXXXXX)
+demo="$root/demos.npz"
+script=scripts/train_velstand.py
+python scripts/build_v2_supine_demos.py \
+  --stand "$OPENMD_V2_STAND_TEACHER" --output "$demo"
+python "$script" base "${teachers[@]}" --total 5 --num-envs 64 --out "$root/check"
 ```
 
 冒烟通过后从教师正式起跑。每段结束，输入该段最后一个 `model_*.pt` 的路径。运行目录必须新建。每 250 轮保存一次，段末也保存。
 
-```powershell
-& $py $s base @teachers --out logs/base
-$a = Read-Host "PT from logs/base"
-& $py $s recovery @teachers --student $a --out logs/recovery
-$b = Read-Host "PT from logs/recovery"
-& $py $s supine @teachers --student $b --demos logs/demos.npz `
-  --out logs/supine
+```bash
+python "$script" base "${teachers[@]}" --out "$root/base"
+read -r -p 'Completed base PT path: ' a
+python "$script" recovery "${teachers[@]}" --student "$a" --out "$root/recovery"
+read -r -p 'Completed recovery PT path: ' b
+python "$script" supine "${teachers[@]}" --student "$b" --demos "$demo" \
+  --out "$root/supine"
 ```
 
 三段依次完成第 04 节列出的训练量。手动设置 `--total` 时填写学生的累计目标。中断时沿用原阶段，`--student` 指向最新完整 PT，`--out` 换新目录。入口按保存的采样步数扣除已完成更新。PT 回放和导出沿用本窗口的教师变量，任务选 `Mjlab-VelStand-Flat-Backlash-OpenMD-V2`。
@@ -129,13 +140,17 @@ $b = Read-Host "PT from logs/recovery"
 
 **先用 CPU 复测发布模型。** VelStand 已通过项目实机测试。下列命令只用独立 MuJoCo，写入机身倾角、高度、接触力、速度和模型指纹。它采用标称动力学、50 Hz 控制和倍率 1.0。[评估入口](../scripts/evaluate_v2_behavior.py)
 
-```powershell
-$py = ".\.venv\Scripts\python.exe"
-& $py scripts/evaluate_v2_behavior.py velstand `
+```bash
+source .venv/bin/activate
+python scripts/evaluate_v2_behavior.py velstand \
   policies/OpenMD_v2_walk.onnx --out logs/velstand.json
-$r = Get-Content logs/velstand.json -Raw | ConvertFrom-Json
-$r.stable_poses
-$r.walk_release_push_walk
+python - <<'PY'
+import json
+from pathlib import Path
+r = json.loads(Path("logs/velstand.json").read_text())
+for key in ("stable_poses", "walk_release_push_walk"):
+    print(key, r[key])
+PY
 ```
 
 | 测试 | 在结果中看什么 | 发布模型的 CPU 回放参考 |
@@ -147,15 +162,15 @@ $r.walk_release_push_walk
 
 **拾取交接测试。** 定量脚本使用 Walk 教师接回。查看结果中 `cycles` 两个结束相位，再在图形回放中换用 VelStand 学生观察交接。
 
-```powershell
-& $py scripts/evaluate_v2_behavior.py ground-pick `
-  policies/OpenMD_v2_ground_pick.onnx `
+```bash
+python scripts/evaluate_v2_behavior.py ground-pick \
+  policies/OpenMD_v2_ground_pick.onnx \
   --walk policies/OpenMD_v2_walk_teacher.onnx --out logs/pick.json
 ```
 
 ## 07　按改动选择测试
 
-**先检配置，再看动作。** 另开 PowerShell 窗口，回到工程根目录，以默认教师配置运行测试。配置测试核对关节、传感器、奖励输入和初始化条件。行为评估把策略放进场景，检验它完成动作的效果。修改共享资产后，两项都做。
+**先检配置，再看动作。** 另开 Bash 终端，回到工程根目录，以默认教师配置运行测试。配置测试核对关节、传感器、奖励输入和初始化条件。行为评估把策略放进场景，检验它完成动作的效果。修改共享资产后，两项都做。
 
 | 修改内容 | 优先运行的测试 | 接着观察 |
 |---|---|---|
@@ -163,11 +178,12 @@ $r.walk_release_push_walk
 | 坐站、拾取、踢球的命令或接触 | [任务配置](../tests/test_openmd_v2_tasks.py) | 坐站是否平稳，头壳和下颌接触是否可见，球在最近出生点是否与脚趾分离 |
 | VelStand 倒姿、教师输入或成功示范 | [贴地姿态](../tests/test_v2_contact_recovery.py)和[示范学习](../tests/test_velstand_supine_distill.py) | 18 种倒姿、推倒后续走，并单测左右侧倒 |
 
-```powershell
-$py = ".\.venv\Scripts\python.exe"
-uv pip install --python $py pytest
-& $py -m pytest -q tests/test_openmd_v2_tasks.py
-& $py -m pytest -q tests/test_v2_contact_recovery.py `
+```bash
+source .venv/bin/activate
+unset OPENMD_V2_WALK_TEACHER OPENMD_V2_STAND_TEACHER
+uv pip install --python .venv/bin/python pytest
+python -m pytest -q tests/test_openmd_v2_tasks.py
+python -m pytest -q tests/test_v2_contact_recovery.py \
   tests/test_velstand_supine_distill.py
 ```
 
@@ -188,16 +204,16 @@ FastRun 采用平足全碰撞齿隙场景，独立冷启动。目标是按前向
 
 线速度跟踪权重 4，髋膝摆动权重 2。摆动奖励随实际前向速度调整。离地时间项鼓励交替迈步，双脚持续腾空受到惩罚。
 
-```powershell
-$task = "Mjlab-FastRun-Flat-OpenMD-V2"
-$py = ".\.venv\Scripts\python.exe"
-& $py -m pytest -q tests/test_v2_fast_run.py
-& $py scripts/infer_policy.py --task $task `
-  --walking policies/OpenMD_v2_walk.onnx --walking-label VelStand `
-  --walking-b policies/OpenMD_v2_fast_run.onnx --walking-b-label FastRun `
+```bash
+source .venv/bin/activate
+task=Mjlab-FastRun-Flat-OpenMD-V2
+python -m pytest -q tests/test_v2_fast_run.py
+python scripts/infer_policy.py --task "$task" \
+  --walking policies/OpenMD_v2_walk.onnx --walking-label VelStand \
+  --walking-b policies/OpenMD_v2_fast_run.onnx --walking-b-label FastRun \
   --action-scale 1.0 --new-cmd-obs
 ```
 
-用 W/S 调整速度，C 切换策略，空格清零速度。先试低速切换，再逐步加速。发布模型回放中曾观察到两侧髋偏航实际角度接近止点。逐轴记录目标角和实测角，复核止点余量及持续时间后再评估实机使用。
+在 Linux 或 Windows 的 MuJoCo 窗口按 W/S 调整速度，C 切换策略，空格清零速度。先试低速切换，再逐步加速。发布模型回放中曾观察到两侧髋偏航实际角度接近止点。逐轴记录目标角和实测角，复核止点余量及持续时间后再评估实机使用。
 
 要自行训练，按第 03 节替换为本页任务 ID，重新审计和冒烟。正式预算 8,000 轮，在 4,000 和 8,000 轮附近取检查点，用相同速度序列对照。
