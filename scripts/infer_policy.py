@@ -126,6 +126,18 @@ FASTRUN_VEL_LIMITS = dict(
     vel_max_ang=0.20, vel_step_x=0.05,
 )
 
+BEHAVIOR_KEYS = {"kick_left": "K", "kick_left_mirror": "J", "kick_right": "L", "roulade": "R"}
+GAIT_KEYS = {"6": "6000", "8": "8000"}
+
+
+def gait_kind(task_id: str, label: str, filename: str) -> str:
+    candidates = (task_id,) if task_id else (label, filename)
+    for candidate in candidates:
+        if "fastrun" in candidate.casefold().replace("-", "").replace("_", ""):
+            return "fastrun"
+    return "walk"
+
+
 class TerminalInput:
     """Single-keypress reader on stdin (background thread), cross-platform.
 
@@ -347,15 +359,15 @@ class PolicyInference:
             print(f"Walking policy input: {session.get_inputs()[0].name}, shape: {w_input_shape}")
             print(f"Walking policy output: {session.get_outputs()[0].name}, shape: {w_output_shape}")
             name = label or Path(path).stem
-            kind = "fastrun" if "fastrun" in name.lower() or "fast-run" in name.lower() else "walk"
+            metadata = session.get_modelmeta().custom_metadata_map
+            kind = gait_kind(metadata.get("task_id", ""), name, Path(path).stem)
             limits = dict(FASTRUN_VEL_LIMITS if kind == "fastrun" else WALK_VEL_LIMITS)
             self.gait_bank.append({"name": name, "session": session, "kind": kind, "limits": limits})
             try:
-                model_metadata = session.get_modelmeta()
-                if hasattr(model_metadata, 'custom_metadata_map') and 'gait_period' in model_metadata.custom_metadata_map:
-                    self.default_gait_period_from_onnx = float(model_metadata.custom_metadata_map['gait_period'])
+                if "gait_period" in metadata:
+                    self.default_gait_period_from_onnx = float(metadata["gait_period"])
                     print(f"Found gait period in ONNX metadata: {self.default_gait_period_from_onnx:.4f}s")
-            except Exception as e:
+            except ValueError as e:
                 print(f"Could not read gait period from ONNX metadata: {e}")
         if self.gait_bank:
             self.walking_session = self.gait_bank[0]["session"]
@@ -643,7 +655,7 @@ class PolicyInference:
         if new_policy != self.current_policy:
             self.current_policy = new_policy
             self.ort_session = self.standing_session if new_policy == "standing" else self.walking_session
-            print(f"Switched to {self.current_policy} policy (vel magnitude: {magnitude:.3f})")
+            print(f"Switched to {self.active_policy_name()} (vel magnitude: {magnitude:.3f})")
             self._update_command()
 
     def set_vel_cmd(self, lin_vel_x=0.0, lin_vel_y=0.0, ang_vel_z=0.0):
@@ -651,7 +663,7 @@ class PolicyInference:
         self.vel_cmd = np.array([lin_vel_x, lin_vel_y, ang_vel_z], dtype=np.float32)
         self._update_policy_session()
         self._update_command()
-        print(f"Vel cmd: [{lin_vel_x:.2f}, {lin_vel_y:.2f}, {ang_vel_z:.2f}] [{self.current_policy}]")
+        print(f"Vel cmd: [{lin_vel_x:.2f}, {lin_vel_y:.2f}, {ang_vel_z:.2f}] [{self.active_policy_name()}]")
 
     def toggle_body_pose_mode(self):
         """Toggle body pose control mode on/off."""
@@ -835,7 +847,7 @@ class PolicyInference:
             self.current_policy = "sit"
             self.ort_session = self.sit_session
         self._update_command()
-        print(f"Ground pick: done → back to {self.current_policy}")
+        print(f"Ground pick: done → back to {self.active_policy_name()}")
 
     def update_ground_pick_phase(self, dt: float):
         """Advance the ground pick phase; auto-exit when one full cycle completes."""
@@ -925,7 +937,7 @@ class PolicyInference:
             self.current_policy = "sit"
             self.ort_session = self.sit_session
         self._update_command()
-        print(f"{name}: done → back to {self.current_policy}")
+        print(f"{name}: done → back to {self.active_policy_name()}")
 
     def toggle_sit(self):
         """Toggle sitting on/off (Y key).
@@ -964,7 +976,7 @@ class PolicyInference:
             else:
                 self.current_policy = "walking"
             self.ort_session = self.standing_session if self.current_policy == "standing" else self.walking_session
-            print(f"Sit: OFF → back to {self.current_policy}")
+            print(f"Sit: OFF → back to {self.active_policy_name()}")
         self._update_command()
 
     def active_gait(self):
@@ -972,12 +984,12 @@ class PolicyInference:
             return None
         return self.gait_bank[self.gait_index]
 
-    def active_gait_kind(self):
-        gait = self.active_gait()
-        return gait["kind"] if gait else "walk"
-
-    def has_kind(self, kind):
-        return any(gait["kind"] == kind for gait in self.gait_bank)
+    def active_policy_name(self):
+        if self.current_policy == "walking":
+            return self.active_gait()["name"]
+        if self.current_policy == "sit" and self.is_sitstand:
+            return "sitstand"
+        return self.current_policy
 
     def apply_gait_limits(self, gait=None):
         gait = gait or self.active_gait()
@@ -1002,51 +1014,68 @@ class PolicyInference:
         self._update_command()
         print(f"Gait: {gait['name']}  cmd={clipped:.2f} m/s  cap={self.vel_max_x:.2f} "
               f"(pose kept)")
-        if gait["kind"] == "walk":
-            print("  Walk slot. W to 0.30 is the Walk ceiling; C hot-swaps FastRun to go faster.")
-        else:
-            print("  FastRun slot. W keeps raising speed (trained 0.38-0.48). C returns to Walk.")
+    def next_gait_index(self):
+        if len(self.gait_bank) < 2:
+            return None
+        walk = next((i for i, gait in enumerate(self.gait_bank) if gait["kind"] == "walk"), None)
+        if walk is not None and self._fastrun_index is not None:
+            return self._fastrun_index if self.active_gait()["kind"] == "walk" else walk
+        return (self.gait_index + 1) % len(self.gait_bank)
 
     def cycle_gait(self):
-        if len(self.gait_bank) < 2:
-            print("No second walking policy loaded (--walking-b)")
-            return
-        kinds = {gait["kind"] for gait in self.gait_bank}
-        if "walk" in kinds and "fastrun" in kinds:
-            if self.active_gait_kind() == "walk":
-                target = self._fastrun_index
-                if target is None:
-                    target = next(i for i, gait in enumerate(self.gait_bank) if gait["kind"] == "fastrun")
-            else:
-                target = next(i for i, gait in enumerate(self.gait_bank) if gait["kind"] == "walk")
-            self.apply_gait(target)
-            return
-        self.apply_gait(self.gait_index + 1)
+        index = self.next_gait_index()
+        if index is None:
+            print("No alternate gait loaded")
+        else:
+            self.apply_gait(index)
+
+    def named_gait_index(self, needle):
+        return next((i for i, gait in enumerate(self.gait_bank)
+                     if needle.casefold() in gait["name"].casefold()), None)
 
     def select_gait_named(self, needle):
-        needle = needle.lower()
-        for index, gait in enumerate(self.gait_bank):
-            if needle in gait["name"].lower():
-                self.apply_gait(index)
-                return
-        print(f"No gait labeled {needle}")
+        index = self.named_gait_index(needle)
+        if index is None:
+            print(f"No gait labeled {needle}")
+        else:
+            self.apply_gait(index)
+
+    def policy_shortcuts(self):
+        shortcuts = []
+        next_index = self.next_gait_index()
+        if next_index is not None:
+            shortcuts.append(("C", self.gait_bank[next_index]["name"]))
+            for key, needle in GAIT_KEYS.items():
+                index = self.named_gait_index(needle)
+                if index is not None:
+                    shortcuts.append((key, self.gait_bank[index]["name"]))
+        if self.ground_pick_session is not None:
+            shortcuts.append(("G", "ground_pick"))
+        if self.sit_session is not None:
+            shortcuts.append(("Y", "sitstand" if self.is_sitstand else "sit"))
+        elif self.slope_session is not None:
+            shortcuts.append(("Y", "slope"))
+        shortcuts.extend((BEHAVIOR_KEYS[name], name) for name in self.behavior_sessions)
+        return shortcuts
 
     def overlay_texts(self, achieved_x=0.0):
-        gait = self.active_gait()
-        name = gait["name"] if gait else self.current_policy
-        kind = gait["kind"] if gait else "walk"
-        cmd = float(self.vel_cmd[0])
-        if kind == "walk":
-            nxt = "W to 0.30, then C -> FastRun" if cmd < self.vel_max_x - 1e-6 else "C hot-swap FastRun"
-        else:
-            nxt = "W up to 0.48; C back to Walk"
+        labels = ["policy"]
+        values = [self.active_policy_name()]
+        keys = [f"{key} {name}" for key, name in self.policy_shortcuts()]
+        if self.walking_session is not None:
+            labels.extend(("cmd / real", "cap"))
+            values.extend((f"{self.vel_cmd[0]:.2f} / {achieved_x:.2f} m/s",
+                           f"{self.vel_max_x:.2f} m/s"))
+            if not (self.head_mode or self.body_pose_mode):
+                keys.extend(("W/S speed", "SPACE stop"))
+        if self.head_mode or self.body_pose_mode:
+            keys.append("SPACE reset head" if self.head_mode else "SPACE reset body")
+        keys.append("P push")
         return [
             (None, mujoco.mjtGridPos.mjGRID_TOPLEFT,
-             "gait\ncmd / real\ncap\nnext",
-             f"{name}\n{cmd:.2f} / {achieved_x:.2f} m/s\n{self.vel_max_x:.2f} m/s\n{nxt}"),
+             "\n".join(labels), "\n".join(values)),
             (None, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT,
-             "keys",
-             "click THIS window\nW/S speed\nC Walk <-> FastRun\n6 FastRun-6000\n8 FastRun-8000\nSPACE stop"),
+             "keys", "\n".join(keys)),
         ]
 
     def toggle_head_mode(self):
@@ -1143,7 +1172,7 @@ class PolicyInference:
         self._replay_pose = pose
         self._replay_roll = float(roll_deg)
         extra = f" roll={self._replay_roll:.0f}°" if pose in ("prone", "supine") else ""
-        print(f"Reset: {pose}{extra} → {self.current_policy}")
+        print(f"Reset: {pose}{extra} → {self.active_policy_name()}")
 
     def nudge_replay_roll(self, delta_deg: float):
         if self._replay_pose not in ("prone", "supine"):
@@ -1431,8 +1460,8 @@ def main():
     parser.add_argument("--task", help="Registered V2 training task ID; selects its native collision and backlash family.")
     parser.add_argument("--scene", type=str, default=None, help="Path to a scene XML, overriding the default pick (e.g. src/mjlab_microduck/robot/openmd_v2/scene_allcollisions.xml)")
     parser.add_argument("--walking", type=str, default=None, help="Path to walking policy ONNX file")
-    parser.add_argument("--walking-b", type=str, default=None, help="Second walking ONNX (FastRun); C swaps Walk↔FastRun")
-    parser.add_argument("--walking-c", type=str, default=None, help="Third walking ONNX (FastRun-6000); press 6")
+    parser.add_argument("--walking-b", type=str, default=None, help="Second walking ONNX; C switches gaits")
+    parser.add_argument("--walking-c", type=str, default=None, help="Third walking ONNX; labels containing 6000/8000 can be selected with 6/8")
     parser.add_argument("--walking-label", type=str, default=None, help="Label printed for --walking")
     parser.add_argument("--walking-b-label", type=str, default=None, help="Label printed for --walking-b")
     parser.add_argument("--walking-c-label", type=str, default=None, help="Label printed for --walking-c")
@@ -1671,33 +1700,16 @@ def main():
     print(f"Observation size: {test_obs.size} (expected: {expected_obs_size})")
     if policy.walking_session:
         names = ", ".join(gait["name"] for gait in policy.gait_bank)
-        extra = "  (C = Walk↔FastRun, pose kept)" if len(policy.gait_bank) > 1 else ""
-        print(f"Walking policy: loaded [{names}]{extra}")
+        print(f"Walking policies: [{names}]")
     if policy.standing_session:
         print(f"Standing policy: loaded  (body pose: z=±{BODY_CMD_MAX_Z*1000:.0f}mm, pitch/roll=±{math.degrees(BODY_CMD_MAX_ANGLE):.0f}°)")
     if policy.walking_session and policy.standing_session:
         print(f"  Switch threshold: {policy.switch_threshold} (vel cmd magnitude)")
-    if policy.ground_pick_session:
-        print(f"Ground pick policy: loaded  (press G)")
-    if policy.sit_session:
-        kind = "Sitstand" if policy.is_sitstand else "Sit"
-        print(f"{kind} policy: loaded  (press Y to toggle)")
-    if policy.slope_session:
-        print(f"Slope policy: loaded  (press Y to toggle, passive descent)")
-    _behavior_keys = {"kick_left": "K", "kick_left_mirror": "J", "kick_right": "L", "roulade": "R"}
     for _name in policy.behavior_sessions:
-        print(f"{_name} policy: loaded  (press {_behavior_keys[_name]}, "
-              f"auto-return after {policy.behavior_durations[_name]:.1f}s)")
-    print(f"Active policy: {policy.current_policy}")
+        print(f"{_name}: auto-return after {policy.behavior_durations[_name]:.1f}s")
+    print(f"Active policy: {policy.active_policy_name()}")
     print("Close viewer window to exit")
     print()
-    if policy.has_kind("walk") and policy.has_kind("fastrun"):
-        print("现实用法（点 MuJoCo 窗口，不要点这个黑框）")
-        print("  1. 现在是 Walk，日常走。W 加到 0.30 就是这张网的顶速。")
-        print("  2. 再快：C 热切换 FastRun（姿态保留），然后再按 W。")
-        print("  3. FastRun 训练顶速 0.48。C 再按一次回到 Walk。")
-        print("  6 / 8 对照 FastRun 6000 / 8000。空格停车。")
-        print()
 
     decimation = 4
     control_step_count = 0
@@ -1800,10 +1812,8 @@ def main():
                 print(f"Policy inference: {'ON' if policy_enabled else 'OFF (paused)'}")
             elif key == "c":
                 policy.cycle_gait()
-            elif key == "6":
-                policy.select_gait_named("6000")
-            elif key == "8":
-                policy.select_gait_named("8000")
+            elif key in GAIT_KEYS:
+                policy.select_gait_named(GAIT_KEYS[key])
             elif key == "g":
                 policy.trigger_ground_pick()
             elif key == "k":
@@ -1879,33 +1889,25 @@ def main():
                     # WASD convenience: W = accelerate one step
                     new_x = np.clip(policy.vel_cmd[0] + policy.vel_step_x, policy.vel_min_x, policy.vel_max_x)
                     policy.set_vel_cmd(new_x, policy.vel_cmd[1], policy.vel_cmd[2])
-                    if (new_x >= policy.vel_max_x - 1e-9 and policy.active_gait_kind() == "walk"
-                            and policy.has_kind("fastrun")):
-                        print("Walk cap 0.30 m/s. Press C to hot-swap FastRun, then W to go faster.")
+                    if policy.walking_session and new_x >= policy.vel_max_x - 1e-9:
+                        print(f"{policy.active_gait()['name']}: forward limit {policy.vel_max_x:.2f} m/s")
         except Exception as e:
             print(f"Key press error: {e}")
 
     print("\nKeyboard controls (click the MuJoCo window, then type):")
     print("  [ Velocity mode (default) ]")
-    print("  W / S:            step lin_vel_x  (Walk cap 0.30; FastRun cap 0.48)")
-    print("  C:                Walk <-> FastRun hot-swap (same pose; speed clamped to the new cap)")
-    print("  6 / 8:            FastRun-6000 / FastRun-8000")
-    print("  UP arrow:         set lin_vel_x to the current gait max")
-    print("  DOWN arrow:       set lin_vel_x to the current gait min")
-    if args.roller:
-        print("  LEFT/RIGHT arrow: turn left/right (ang_vel_z heading error)")
-        print("  A / E:            turn left/right (ang_vel_z, incremental)")
-    else:
-        print("  LEFT/RIGHT arrow: strafe left/right (lin_vel_y)")
-        print("  A / E:            turn left/right (ang_vel_z)")
-    print("  SPACE:            coast (zero all commands)")
+    if policy.walking_session:
+        print(f"  W / S:            step lin_vel_x (current cap {policy.vel_max_x:.2f} m/s)")
+        print("  UP / DOWN:        set lin_vel_x to the current gait max / min")
+        if args.roller:
+            print("  LEFT / RIGHT:     turn left/right (incremental)")
+        else:
+            print("  LEFT / RIGHT:     strafe left/right")
+        print("  A / E:            turn left/right (max angular command)")
+        print("  SPACE:            zero velocity commands")
+    for key, name in policy.policy_shortcuts():
+        print(f"  {key}:                {name}")
     print("  T:                toggle policy inference on/off (paused = motors hold last target)")
-    print("  G:                trigger ground pick (requires --ground-pick)")
-    print("  Y:                toggle sit (with --sit/--sitstand) or slope mode (with --slope)")
-    print("  K:                kick with LEFT foot (requires --kick-left)")
-    print("  J:                left kick mirrored from a RIGHT policy (requires --kick-left-mirror); same left-foot ball as K")
-    print("  L:                kick with RIGHT foot (requires --kick-right)")
-    print("  R:                roulade / forward roll (requires --roulade)")
     print(f"  P:                random push (trunk vel = {PUSH_MAX:.1f} m/s in random direction)")
     print("  1 / 2 / 3:        reset to stand / prone / supine")
     print("  4 / 5:            reset to side / opposite side")
@@ -2033,7 +2035,7 @@ def main():
                         print(f"\n{'='*70}")
                         print(f"Step {control_step_count} DEBUG:")
                         print(f"{'='*70}")
-                        print(f"Active policy: {policy.current_policy}")
+                        print(f"Active policy: {policy.active_policy_name()}")
                         print(f"Base state:")
                         print(f"  Position: [{pos[0]:7.4f}, {pos[1]:7.4f}, {pos[2]:7.4f}]")
                         print(f"  CoM height: {com_height:7.4f}")

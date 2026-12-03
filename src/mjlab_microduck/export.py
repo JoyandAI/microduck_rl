@@ -12,7 +12,7 @@ convert by hand.
 import os
 import re
 import sys
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
@@ -229,6 +229,7 @@ def run_export(task_id: str, cfg: ExportConfig) -> ExportResult:
         )
 
     env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
+    checkpoint_digest = None
     if DUMMY_MODE:
         action_shape: tuple[int, ...] = env.unwrapped.action_space.shape  # type: ignore
         if cfg.agent == "zero":
@@ -250,7 +251,14 @@ def run_export(task_id: str, cfg: ExportConfig) -> ExportResult:
     else:
         runner_cls = load_runner_cls(task_id) or OnPolicyRunner
         runner = runner_cls(env, asdict(agent_cfg), device=device)
+        if cfg.checkpoint_file is not None:
+            with resume_path.open("rb") as source:
+                checkpoint_digest = file_digest(source, "sha256").hexdigest()
         runner.load(str(resume_path), map_location=device)
+        if checkpoint_digest is not None:
+            with resume_path.open("rb") as source:
+                if file_digest(source, "sha256").hexdigest() != checkpoint_digest:
+                    raise ValueError("Checkpoint changed while it was being loaded. Retry the export.")
         policy = runner.get_inference_policy(device=device)
 
     # mjlab 1.3.0: ONNX export + metadata moved to mjlab.rl.exporter_utils and
@@ -270,6 +278,8 @@ def run_export(task_id: str, cfg: ExportConfig) -> ExportResult:
     run_label = cfg.wandb_run_path or resume_path.name
     metadata = get_base_metadata(runner.env.unwrapped, run_path=run_label)
     metadata["task_id"] = task_id
+    if checkpoint_digest is not None:
+        metadata["source_checkpoint_sha256"] = checkpoint_digest
     robot = env_cfg.scene.entities["robot"]
     if robot.articulation is not None:
         motors = {getattr(act, "motor_name", None) for act in robot.articulation.actuators}

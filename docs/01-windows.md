@@ -101,13 +101,15 @@ print(wp.from_torch(x).device)
 
 看到显卡名、求和结果 `2.0` 和 `cuda:0` 后，按[训练与仿真推理](02-训练与仿真推理.md)做 64 环境、5 次更新的冒烟实验。只看成品动作时，直接使用该篇末尾的 ONNX 回放命令。
 
-## 4　可选方案　云端训练，Windows 回放
+## 4　可选方案　在云端建立训练环境
 
-训练机选择 Linux x86_64、NVIDIA GPU 和持久化数据盘。基础系统需提供显卡驱动、Git、Python 3 和 pip，能够访问仓库和 Python 包源。在数据盘下载同一分支，并在工程根目录打开 Bash。
+训练机选择 Linux x86_64、NVIDIA GPU 和持久化数据盘。基础系统需提供显卡驱动、Git、curl，能够访问仓库和 Python 包源。在数据盘下载同一分支，并在工程根目录打开 Bash。
 
 ```bash
 nvidia-smi
-python3 -m pip install --user uv
+installer=$(mktemp)
+curl -LsSf https://astral.sh/uv/install.sh -o "$installer" && sh "$installer"
+rm -f "$installer"
 export PATH="$HOME/.local/bin:$PATH"
 uv sync --locked --python 3.12
 source .venv/bin/activate
@@ -123,13 +125,47 @@ TASK=Mjlab-Velocity-Flat-Backlash-OpenMD-V2
 python scripts/check_openmd_v2_training.py --task "$TASK" --mode both
 ```
 
-已有 uv 时跳过 pip 安装。Linux x86_64 按锁文件安装 PyTorch 的 CUDA 依赖，以上面的张量测试和第 3 节的物理检查结果为准。
+已有 uv 时跳过下载安装步骤。Linux x86_64 按锁文件安装 PyTorch 的 CUDA 依赖，以上面的张量测试和第 3 节的物理检查结果为准。
 
 训练时在持久终端中运行，例如 `tmux`。新开终端需重新进入工程并执行 `source .venv/bin/activate`。激活后直接用 `train`、`play`、`tensorboard` 和 `python`。在 Bash 中，多行命令用反斜杠续行。
 
-**从云端带回哪些文件？** 将选中的 `model_*.pt`、该轮导出的 ONNX 和训练参数一起下载。需要看曲线时，再带上 TensorBoard 事件文件。保存任务 ID、代码版本和 XML 哈希，回放时对照。Linux 和 Windows 各自安装虚拟环境。
+**下载较慢时。** 在 Ubuntu 上可通过所在网络的 Ubuntu 软件源镜像安装 apt 软件包。选择与实例发行版代号相同的源，保留签名校验。AutoDL 实例若提供 `/etc/network_turbo`，可在克隆 GitHub 前用 `source /etc/network_turbo` 启用平台的学术资源加速。随后重新打开干净终端执行 uv 安装。重复使用同一块数据盘时，可把 `UV_CACHE_DIR` 设在盘上以复用已下载的包。保留项目的 `uv.lock`，同一虚拟环境的安装命令一次运行一条。
 
-## 5　依赖清单与故障定位
+## 5　云端训练后怎样打开真实回放
+
+从第二册导出步骤取得同一轮的 PT 和 ONNX。以下两条路线任选一种。
+
+**回 Windows 桌面看动作。** 从实例文件管理器下载选中的 `model_*.pt`、同轮导出的 ONNX 和训练参数。在 Windows 打开相同版本的工程。按[训练与仿真推理](02-训练与仿真推理.md)第 7 节，把 `--checkpoint-file` 和 `--walking` 分别指向这两份文件。先看 PT，再在独立 MuJoCo 窗口用 W、空格比较提速与停下的过程。训练曲线另下载对应的 TensorBoard 事件文件。
+
+**留在无桌面的 Linux 实例。** 在有 apt 安装权限的 Ubuntu 终端安装虚拟显示器、键盘控制工具和软件渲染驱动。普通账户在两条 apt 命令前加 `sudo`。
+
+```bash
+apt-get update
+apt-get install -y xvfb xauth x11-xkb-utils xkb-data xdotool \
+  libgl1-mesa-dri libglx-mesa0 libglfw3 libstdc++6
+```
+
+在工程根目录的 Bash 中执行。粘贴训练产物的实际路径，每次用新输出目录。两次回放分别启动私有虚拟显示器，均采用软件 OpenGL 成像。PT 的策略计算可继续用 GPU。在 Ubuntu x86_64 上，下面的命令会检查系统 C++ 库，仅在回放子进程中将它优先加载，使 Mesa 使用匹配的库。原有预加载项仍然生效。
+
+```bash
+source .venv/bin/activate
+read -r -p '已选中的 PT 路径：' PT
+read -r -p '从同一 PT 导出的 ONNX 路径：' ONNX
+OUT="logs/walk-replay-$(date +%Y%m%d-%H%M%S)"
+replay_env=()
+lib=/usr/lib/x86_64-linux-gnu/libstdc++.so.6
+if [[ -r "$lib" ]]; then
+  replay_env=("LD_PRELOAD=$lib${LD_PRELOAD:+:$LD_PRELOAD}")
+fi
+env "${replay_env[@]}" python scripts/check_walk_replay.py \
+  --pt "$PT" --onnx "$ONNX" --out "$OUT"
+```
+
+成功后打开 `$OUT/result.json`。下载 `pt/` 和 `onnx/` 中的 PNG 可看到两个原生窗口。`onnx/control.csv` 逐拍记录 61 维观测与 14 维动作。确认 `obs_48` 中的速度指令经历 0 → 0.05 → 0.10 → 0 m/s。截图和指令验证了回放链路，步态仍需按第二册第 8 节验收。[验收脚本](../scripts/check_walk_replay.py)
+
+**遇到黑窗或进程提前退出。** 查看 `pt/viewer.log`、`onnx/viewer.log` 和对应的 `xvfb.log`。若出现 `swrast`、`GLIBCXX` 错误，先核对本节的 Mesa 包与系统 C++ 库路径，再用新的输出目录重试。
+
+## 6　依赖清单与故障定位
 
 安装依赖时使用[工程声明 pyproject.toml](../pyproject.toml)和[版本锁文件 uv.lock](../uv.lock)。给 AI 或技术支持排查时，可附上这两份文件及下面的清单。锁文件记录完整的版本、平台条件和下载校验值。
 

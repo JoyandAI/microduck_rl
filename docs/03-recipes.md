@@ -54,10 +54,25 @@ $task = "Mjlab-BallKick-Flat-Right-OpenMD-V2"
 $py = ".\.venv\Scripts\python.exe"
 $train = ".\.venv\Scripts\train.exe"
 & $py scripts/check_openmd_v2_training.py --task $task --mode both
-& $train $task --env.scene.num-envs 64 --agent.max-iterations 5 `
-  --agent.logger tensorboard --agent.run-name kick-check
-& $train $task --env.scene.num-envs 4096 --agent.max-iterations 4000 `
-  --agent.logger tensorboard --agent.run-name kick-base
+if ($LASTEXITCODE) { throw "场景检查失败" }
+$env:MICRODUCK_WARM_START = "0"
+$env:MICRODUCK_TASK_NAMED_RUNS = "0"
+$tag = "kick-check-" + [guid]::NewGuid().ToString("N")
+& $train $task --gpu-ids '[0]' --env.scene.num-envs 64 `
+  --agent.max-iterations 5 --agent.save-interval 5 `
+  --agent.logger tensorboard --agent.run-name $tag
+if ($LASTEXITCODE) { throw "右踢冒烟失败" }
+$exp = "logs/rsl_rl/openmd_v2_ballkick_flat_right"
+$dirs = @(Get-ChildItem $exp -Directory -Filter "*_$tag")
+if ($dirs.Count -ne 1) { throw "无法定位本次右踢冒烟" }
+$pt = Join-Path $dirs[0].FullName "model_4.pt"
+if (!(Test-Path $pt -PathType Leaf)) { throw "缺少本次 PT" }
+& .\.venv\Scripts\play.exe $task --checkpoint-file $pt `
+  --num-envs 1 --device cpu --viewer native
+if ($LASTEXITCODE) { throw "PT 回放失败" }
+& $train $task --gpu-ids '[0]' --env.scene.num-envs 4096 `
+  --agent.max-iterations 4000 --agent.logger tensorboard `
+  --agent.run-name kick-base
 ```
 
 **SitStand。** 速度指令区填 `[1,0,0]` 请求坐下，填零请求站起。目标姿态逐渐过渡，腿姿、高度、下降速度共同约束落座。连测坐下、坐住、站起、站住，观察坐下是否过猛，以及头颈是否持续顶限。[坐站配方](../src/mjlab_microduck/tasks/microduck_sitstand_env_cfg.py)
