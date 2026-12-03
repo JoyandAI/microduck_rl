@@ -30,46 +30,29 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from mjlab_microduck.hd1910 import BAM_PARAMETERS
+
 _FLAG = "--hf-jobs"
 
 #: Set on the job's environment by ``hf_jobs.submit`` — inside the job,
 #: ``uv run train`` must always mean "train locally".
 _IN_JOB_ENV = "MICRODUCK_IN_HF_JOB"
 
-#: Actuator parameters the simulated physics depends on. A silent swap *during* a
-#: run already invalidated two policies (kt/kd replaced at 2026-09-10 18:51 while a
-#: velocity run was live — see docs/policy_failure_analysis.md), and nothing in the
-#: run directory recorded which values it had used. Every process that imports the
-#: tasks plugin now fingerprints them, so a swap is visible after the fact.
-_PARAMS_DIR = Path(__file__).resolve().parents[2] / "vendor" / "bam" / "bam" / "params" / "hd1910"
+_PARAMS_DIR = Path(__file__).resolve().parents[2] / "vendor/bam/bam/params" / BAM_PARAMETERS["motor_name"]
 _FINGERPRINT_LOG = Path(__file__).resolve().parents[2] / "logs" / "actuator_params_seen.tsv"
 
 
 def actuator_params_fingerprint(params_dir: Path | None = None) -> tuple[str, dict]:
-    """``(sha256-16, summary)`` of the HD-1910 parameter set currently deployed.
-
-    Hashes every ``m*.json`` plus ``characterization.json`` (names and bytes), so
-    both a value edit and an added/removed model change the digest.
-    """
-    d = Path(params_dir) if params_dir is not None else _PARAMS_DIR
-    h = hashlib.sha256()
-    files = sorted(list(d.glob("m*.json")) + list(d.glob("characterization.json")))
-    for f in files:
-        h.update(f.name.encode())
-        h.update(f.read_bytes())
-    summary: dict = {"dir": str(d), "n_files": len(files)}
-    # Summarize the file training actually loads, not a sibling tier. m6 is the
-    # xgoduck's fit (no kd); m5 is the older HD-1910 file.
-    from mjlab_microduck.robot.microduck_constants import _BAM_ACTUATOR_KWARGS
-    deployed = _BAM_ACTUATOR_KWARGS.get("model", "m6")
-    summary["model"] = deployed
-    deployed_json = d / f"{deployed}.json"
-    if deployed_json.exists():
-        p = json.loads(deployed_json.read_text(encoding="utf-8"))
-        summary.update({k: p.get(k) for k in (
-            "kt", "R", "error_gain", "error_gain_ratio", "kd",
-            "friction_base", "command_delay", "actuator", "source")})
-    return h.hexdigest()[:16], summary
+    """Fingerprint the parameter file selected by the training actuator."""
+    directory = Path(params_dir) if params_dir is not None else _PARAMS_DIR
+    model = BAM_PARAMETERS["model"]
+    raw = (directory / f"{model}.json").read_bytes()
+    params = json.loads(raw)
+    summary = {key: params.get(key) for key in (
+        "kt", "R", "error_gain", "error_gain_ratio", "kd",
+        "friction_base", "command_delay", "actuator", "source")}
+    summary.update(dir=str(directory), model=model, n_files=1)
+    return hashlib.sha256(raw).hexdigest()[:16], summary
 
 
 def ignore_removed_wandb_start_method() -> None:
@@ -121,10 +104,7 @@ def record_actuator_params() -> str | None:
         with _FINGERPRINT_LOG.open("a", encoding="utf-8") as fh:
             fh.write(line)
         kd = s.get("kd")
-        # A missing kd is xgoduck's fit (no D term), not the 192.68 brake fit.
-        warn = ""
-        if kd is not None and float(kd) >= 5.0:
-            warn = "  ⚠️ kd 异常偏大(参见 policy_failure_analysis)"
+        warn = "  检查 m6 标定：kd 异常偏大" if kd is not None and float(kd) >= 5.0 else ""
         print(f"[bam] actuator params fingerprint {fp} "
               f"({s.get('model')}: actuator={s.get('actuator')} kt={s.get('kt')} kd={kd}){warn}",
               flush=True)

@@ -7,11 +7,12 @@ import json
 import math
 import os
 import pickle
+from pathlib import Path
+from collections import deque
 import queue
 import sys
 import threading
 import time
-from pathlib import Path
 
 IS_WINDOWS = sys.platform == "win32"
 if IS_WINDOWS:
@@ -25,27 +26,22 @@ import numpy as np
 import mujoco
 import mujoco.viewer
 import onnxruntime as ort
-from mjlab_microduck import standup_replay
 
-MICRODUCK_XML = "src/mjlab_microduck/robot/microduck/scene.xml"
-# MICRODUCK_XML = "src/mjlab_microduck/robot/microduck/scene_ramps.xml"
-# MICRODUCK_XML = "src/mjlab_microduck/robot/microduck/scene_floor_objects.xml"
-# MICRODUCK_XML = "src/mjlab_microduck/robot/microduck/scene_robot_walk.xml"
-MICRODUCK_ROLLERS_XML = "src/mjlab_microduck/robot/microduck/scene_rollers.xml"
-MICRODUCK_BALL_XML = "src/mjlab_microduck/robot/microduck/scene_ball.xml"
+from mjlab_microduck.hd1910 import BAM_PARAMETERS
+from mjlab_microduck.robot.ground_contact_pose import floor_contacts, ground_contact_pose
+from mjlab_microduck.robot.openmd_v2_constants import V2Family, model_data
+from mjlab_microduck.sim.replay_scene import replay_scene, replay_spec, backlash_encoder_addresses
+from mjlab_microduck.tasks.symmetry import mirror_actions, mirror_actor_obs
 
-# BAM defaults — MUST mirror `_BAM_ACTUATOR_KWARGS` in
-# src/mjlab_microduck/robot/microduck_constants.py (the actuator every policy is
-# trained against in warp). Not imported from there: that module drags in
-# mjlab/torch/warp (~16 s import) for a CPU rehearsal script. Locked by
-# tests/test_infer_policy_bam.py.
-BAM_MOTOR_NAME = "hd1910"
-BAM_MODEL = "m6"                 # xgoduck's fit (hd1910/m6.json)
-BAM_KP_FW = 5.0                  # P gain xgoduck's fit was identified with
-BAM_VIN_RANGE = (7.1, 7.9)       # regulated 7.5 V rail ±5% (per-env DR in training)
-BAM_VIN_DROP_RESISTANCE_RANGE = (0.0, 0.069)  # load-dependent sag V_drop = R * I_bat
-BAM_VIN_MIN = 6.5                # floor on effective voltage after sag
-BAM_MAX_CURRENT = None            # training runs WITHOUT the firmware current limiter
+DEFAULT_POSE = np.asarray(model_data(V2Family.WALK).stand.ctrl)
+
+BAM_MOTOR_NAME = BAM_PARAMETERS["motor_name"]
+BAM_MODEL = BAM_PARAMETERS["model"]
+BAM_KP_FW = BAM_PARAMETERS["kp_fw"]
+BAM_VIN_RANGE = BAM_PARAMETERS["vin_range"]
+BAM_VIN_DROP_RESISTANCE_RANGE = BAM_PARAMETERS["vin_drop_resistance_range"]
+BAM_VIN_MIN = BAM_PARAMETERS["vin_min"]
+BAM_MAX_CURRENT = BAM_PARAMETERS.get("max_current")
 # Stiff joint-friction constraint, copied from bam.mjlab.BamActuator
 # (stiff_frictionloss=True in training): warp has no noslip solver, so BAM
 # stiffens frictionloss so a statically-held joint does not creep. Mirrored
@@ -64,7 +60,7 @@ def load_bam_model(kp_fw: float, vin: float, max_current):
     return bam_model
 
 
-def load_mujoco_with_bam(xml_path: str, bam_model, timestep: float, vin_drop_resistance, vin_min):
+def load_mujoco_with_bam(scene, bam_model, timestep: float, vin_drop_resistance, vin_min):
     """Load the scene and hand every non-passive actuator to bam.mujoco.MujocoController.
 
     Mirrors bam.mjlab.BamActuator.edit_spec (what warp does at training time):
@@ -79,7 +75,7 @@ def load_mujoco_with_bam(xml_path: str, bam_model, timestep: float, vin_drop_res
     R = bam_model.R.value
     force_limit = bam_model.actuator.vin * kt / R
 
-    spec = mujoco.MjSpec.from_file(xml_path)
+    spec = scene if isinstance(scene, mujoco.MjSpec) else mujoco.MjSpec.from_file(str(scene))
     names = []
     for act in spec.actuators:
         tgt = act.target
@@ -104,7 +100,8 @@ def load_mujoco_with_bam(xml_path: str, bam_model, timestep: float, vin_drop_res
     model.opt.timestep = timestep
     data = mujoco.MjData(model)
     bam_ctrl = MujocoController(bam_model, names, model, data,
-                                vin_drop_resistance=vin_drop_resistance, vin_min=vin_min)
+                                vin_drop_resistance=vin_drop_resistance, vin_min=vin_min,
+                                encoder_offset_qpos=backlash_encoder_addresses(model)[0])
     print(f"BAM {BAM_MODEL} actuators on {len(names)} joints: kt={kt:.4f} R={R:.4f} "
           f"vin={bam_model.actuator.vin:.2f}V kp_fw={bam_model.actuator.kp:.0f} "
           f"vin_drop_resistance={vin_drop_resistance} vin_min={vin_min} "
@@ -118,36 +115,27 @@ BODY_CMD_MAX_Z = 0.03              # ±30 mm
 BODY_CMD_MAX_XY = 0.02             # ±20 mm
 BODY_CMD_MAX_ANGLE = math.radians(30)  # ±30°
 
-# Ball placement for kick behaviors (must match microduck_ball_kick_env_cfg's
-# reset_ball_in_front_of_foot params: ball center in the robot's yaw frame).
-BALL_OFFSET_X = 0.09
-BALL_OFFSET_ABS_Y = 0.042
-BALL_RADIUS = 0.035
+# Per-gait command caps matching training. Walk cannot command FastRun speeds;
+# hot-swap the slot (C) then keep pressing W. FastRun play range is 0.38–0.48.
+WALK_VEL_LIMITS = dict(
+    vel_min_x=-0.30, vel_max_x=0.30, vel_min_y=-0.20, vel_max_y=0.20,
+    vel_max_ang=1.5, vel_step_x=0.05,
+)
+FASTRUN_VEL_LIMITS = dict(
+    vel_min_x=0.0, vel_max_x=0.48, vel_min_y=-0.02, vel_max_y=0.02,
+    vel_max_ang=0.20, vel_step_x=0.05,
+)
 
-# Default pose used by the policy (legs flexed, standing position)
-# This is the reference pose that:
-# - Actions are offsets from (motor_target = DEFAULT_POSE + action * scale)
-# - Joint observations are relative to (obs_joint_pos = current_pos - DEFAULT_POSE)
-# STAND2 pose (matches HOME_FRAME in microduck_constants.py): trunk shifted
-# ~5mm forward so the CoM sits over the ankle axis. Leg pitch chain leaned
-# forward vs the old pose: hip_pitch 30°→26.24°, ankle 30°→25.95°.
-# Knee is 0. neck_pitch and head_pitch are 20°.
-DEFAULT_POSE = np.array([
-    0.0,      # left_hip_yaw
-    -0.0873,  # left_hip_roll
-    -0.4579,  # left_hip_pitch
-    0.0,      # left_knee
-    0.4530,   # left_ankle
-    0.3491,   # neck_pitch (20 deg)
-    0.3491,   # head_pitch (20 deg)
-    0.0,      # head_yaw
-    0.0,      # head_roll
-    0.0,      # right_hip_yaw
-    0.0873,   # right_hip_roll
-    0.4579,   # right_hip_pitch
-    0.0,      # right_knee
-    -0.4530,  # right_ankle
-], dtype=np.float32)
+BEHAVIOR_KEYS = {"kick_left": "K", "kick_left_mirror": "J", "kick_right": "L", "roulade": "R"}
+GAIT_KEYS = {"6": "6000", "8": "8000"}
+
+
+def gait_kind(task_id: str, label: str, filename: str) -> str:
+    candidates = (task_id,) if task_id else (label, filename)
+    for candidate in candidates:
+        if "fastrun" in candidate.casefold().replace("-", "").replace("_", ""):
+            return "fastrun"
+    return "walk"
 
 
 class TerminalInput:
@@ -282,58 +270,115 @@ class TerminalInput:
             except queue.Empty:
                 return keys
 
+    def push(self, key: str) -> None:
+        self._queue.put(key)
+
+
+class MirroredOnnxSession:
+    """Run a policy on left-right mirrored observations and un-mirror its actions.
+
+    Used to play a right-kick actor as a left kick (same 61-D / 14-D table as
+    training-time symmetry).
+    """
+
+    def __init__(self, session):
+        self._session = session
+        self._input = session.get_inputs()[0].name
+
+    def get_inputs(self):
+        return self._session.get_inputs()
+
+    def get_outputs(self):
+        return self._session.get_outputs()
+
+    def run(self, output_names, input_feed):
+        obs = np.asarray(input_feed[self._input], dtype=np.float32)
+        action, = self._session.run(output_names, {self._input: mirror_actor_obs(obs)})
+        return (mirror_actions(np.asarray(action, dtype=np.float32)),)
+
+
+def glfw_keycode_to_name(keycode: int) -> str | None:
+    """Map MuJoCo viewer's GLFW keycodes onto TerminalInput names."""
+    arrows = {262: "right", 263: "left", 264: "down", 265: "up"}
+    if keycode in arrows:
+        return arrows[keycode]
+    if keycode == 32:
+        return " "
+    if 48 <= keycode <= 57 or keycode in (91, 93):
+        return chr(keycode)
+    if 65 <= keycode <= 90:
+        return chr(keycode).lower()
+    return None
+
 
 class PolicyInference:
-    def __init__(self, model, data, walking_onnx_path=None, action_scale=None, bam_ctrl=None,
+    def __init__(self, model, data, walking_onnx_path=None, walking_b_onnx_path=None,
+                 walking_c_onnx_path=None, walking_label=None, walking_b_label=None,
+                 walking_c_label=None, action_scale=1.0, bam_ctrl=None,
                  delay_min_lag=0, delay_max_lag=0,
                  standing_onnx_path=None, switch_threshold=0.05,
-                 use_projected_gravity=False, ground_pick_onnx_path=None, ground_pick_period=4.0,
-                 sit_onnx_path=None, new_cmd_obs=False, slope_onnx_path=None,
+                 use_projected_gravity=True, ground_pick_onnx_path=None, ground_pick_period=4.0,
+                 sit_onnx_path=None, new_cmd_obs=True, slope_onnx_path=None,
                  sitstand_onnx_path=None,
                  kick_left_onnx_path=None, kick_right_onnx_path=None,
+                 kick_left_mirror_onnx_path=None,
                  roulade_onnx_path=None,
-                 kick_duration=3.0, roulade_duration=2.0, standing_session=None, standup_task=False):
+                 kick_duration=3.0, roulade_duration=2.0, kick_placements=None, ground_pick_end_phase=1.0,
+                 walking_session_options=None):
+        self.kick_placements = kick_placements or {}
         self.bam_ctrl = bam_ctrl  # bam.mujoco.MujocoController (None = legacy position actuators)
         self.model = model
         self.data = data
-        self.standup_task = standup_task
-        self.action_scale = 1.0 if action_scale is None else action_scale
-        self.use_projected_gravity = use_projected_gravity or standup_task
+        self.action_scale = action_scale
+        self.use_projected_gravity = use_projected_gravity
         self.delay_min_lag = delay_min_lag
         self.delay_max_lag = delay_max_lag
         self.switch_threshold = switch_threshold
         # When True: emit the unified 13D command vector and treat head_offset /
         # body_cmd as policy COMMANDS (no add to ctrl, no joint_pos correction).
         # When False: legacy behaviour (3D command, head_offset added to ctrl[5:9]).
-        self.new_cmd_obs = new_cmd_obs or standup_task
-        self.previous_joint_vel = None
+        self.new_cmd_obs = new_cmd_obs
 
-        # Load walking policy
+        # Load walking policy (optional FastRun gaits via --walking-b / --walking-c)
         self.walking_session = None
+        self.gait_bank = []
+        self.gait_index = 0
+        self._fastrun_index = None
         self.default_gait_period_from_onnx = None
-        if walking_onnx_path:
-            print(f"Loading walking policy from: {walking_onnx_path}")
-            self.walking_session = ort.InferenceSession(walking_onnx_path)
-            w_input_shape = self.walking_session.get_inputs()[0].shape
-            w_output_shape = self.walking_session.get_outputs()[0].shape
-            print(f"Walking policy input: {self.walking_session.get_inputs()[0].name}, shape: {w_input_shape}")
-            print(f"Walking policy output: {self.walking_session.get_outputs()[0].name}, shape: {w_output_shape}")
-
-            # Try to read gait period from ONNX metadata
+        for path, label in (
+            (walking_onnx_path, walking_label),
+            (walking_b_onnx_path, walking_b_label),
+            (walking_c_onnx_path, walking_c_label),
+        ):
+            if not path:
+                continue
+            print(f"Loading walking policy from: {path}")
+            session = ort.InferenceSession(path, sess_options=walking_session_options)
+            w_input_shape = session.get_inputs()[0].shape
+            w_output_shape = session.get_outputs()[0].shape
+            print(f"Walking policy input: {session.get_inputs()[0].name}, shape: {w_input_shape}")
+            print(f"Walking policy output: {session.get_outputs()[0].name}, shape: {w_output_shape}")
+            name = label or Path(path).stem
+            metadata = session.get_modelmeta().custom_metadata_map
+            kind = gait_kind(metadata.get("task_id", ""), name, Path(path).stem)
+            limits = dict(FASTRUN_VEL_LIMITS if kind == "fastrun" else WALK_VEL_LIMITS)
+            self.gait_bank.append({"name": name, "session": session, "kind": kind, "limits": limits})
             try:
-                model_metadata = self.walking_session.get_modelmeta()
-                if hasattr(model_metadata, 'custom_metadata_map') and 'gait_period' in model_metadata.custom_metadata_map:
-                    self.default_gait_period_from_onnx = float(model_metadata.custom_metadata_map['gait_period'])
+                if "gait_period" in metadata:
+                    self.default_gait_period_from_onnx = float(metadata["gait_period"])
                     print(f"Found gait period in ONNX metadata: {self.default_gait_period_from_onnx:.4f}s")
-            except Exception as e:
+            except ValueError as e:
                 print(f"Could not read gait period from ONNX metadata: {e}")
+        if self.gait_bank:
+            self.walking_session = self.gait_bank[0]["session"]
+            self._fastrun_index = next(
+                (i for i, g in enumerate(self.gait_bank) if g["kind"] == "fastrun"), None)
 
         # Load standing policy
-        self.standing_session = standing_session
-        if standing_onnx_path or self.standing_session is not None:
+        self.standing_session = None
+        if standing_onnx_path:
             print(f"\nLoading standing policy from: {standing_onnx_path}")
-            if self.standing_session is None:
-                self.standing_session = ort.InferenceSession(standing_onnx_path)
+            self.standing_session = ort.InferenceSession(standing_onnx_path)
             s_input_shape = self.standing_session.get_inputs()[0].shape
             s_output_shape = self.standing_session.get_outputs()[0].shape
             print(f"Standing policy input: {self.standing_session.get_inputs()[0].name}, shape: {s_input_shape}")
@@ -345,7 +390,10 @@ class PolicyInference:
         self.ground_pick_session = None
         self.ground_pick_mode = False
         self.ground_pick_phase = 0.0
+        if ground_pick_period <= 0 or not 0 < ground_pick_end_phase <= 1:
+            raise ValueError("Ground-pick period must be positive and end phase in (0, 1]")
         self.ground_pick_period = ground_pick_period
+        self.ground_pick_end_phase = ground_pick_end_phase
         if ground_pick_onnx_path:
             print(f"\nLoading ground pick policy from: {ground_pick_onnx_path}")
             self.ground_pick_session = ort.InferenceSession(ground_pick_onnx_path)
@@ -415,6 +463,15 @@ class PolicyInference:
             self.behavior_durations[name] = duration
             print(f"{name} policy input shape: {self.behavior_sessions[name].get_inputs()[0].shape}"
                   f"  (auto-return after {duration:.1f}s)")
+        if kick_left_mirror_onnx_path:
+            if not self.new_cmd_obs:
+                raise ValueError("--kick-left-mirror uses the unified 13D command obs (61D)")
+            print(f"\nLoading kick_left_mirror (right-kick ONNX, 61D L/R mirror) from: {kick_left_mirror_onnx_path}")
+            raw = ort.InferenceSession(kick_left_mirror_onnx_path)
+            self.behavior_sessions["kick_left_mirror"] = MirroredOnnxSession(raw)
+            self.behavior_durations["kick_left_mirror"] = kick_duration
+            print(f"kick_left_mirror input shape: {raw.get_inputs()[0].shape}"
+                  f"  (auto-return after {kick_duration:.1f}s)")
 
         # Validate at least one policy loaded. A sitstand policy can run alone
         # (it holds the stand at flag=0), unlike the old one-way sit policy.
@@ -433,16 +490,13 @@ class PolicyInference:
             self.current_policy = "sit"
             self.ort_session = self.sit_session
 
-        # Get input/output names from active session
-        self.input_name = self.ort_session.get_inputs()[0].name
-        self.output_name = self.ort_session.get_outputs()[0].name
 
         # Get sensor IDs and body IDs
         self.imu_ang_vel_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, "imu_ang_vel")
         self.trunk_base_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "trunk_base")
 
         # Trunk freejoint qpos address (needed to place the ball in the robot's
-        # yaw frame) and optional ball freejoint (present in scene_ball.xml).
+        # yaw frame) and the optional ball freejoint from the training prop.
         _trunk_jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")
         self._trunk_qpos_adr = int(model.jnt_qposadr[_trunk_jid])
         _ball_jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "ball_free")
@@ -472,11 +526,8 @@ class PolicyInference:
         ]
 
         # Default pose for the policy (flexed legs)
-        if standup_task:
-            self.default_pose, self.action_scale = standup_replay.policy_settings(
-                model, self.standing_session, action_scale)
-        else:
-            self.default_pose = DEFAULT_POSE[:self.n_joints]
+        self.default_pose = model.key("STAND").ctrl.copy()
+        self.slack_qpos, self.slack_qvel = backlash_encoder_addresses(model)
         print(f"Number of actuators: {self.n_joints}")
         print(f"Default pose: {self.default_pose}")
         print(f"Action scale: {self.action_scale}")
@@ -523,22 +574,14 @@ class PolicyInference:
             self.head_max = 2.5
             self.head_step = 0.83
 
-        # Action delay buffer
         self.use_delay = self.delay_max_lag > 0
-        if self.use_delay:
-            buffer_size = self.delay_max_lag + 1
-            self.action_buffer = [np.zeros(self.n_joints, dtype=np.float32) for _ in range(buffer_size)]
-            self.fill_first_action = standup_task
-            self.buffer_index = 0
-            self.current_lag = np.random.randint(self.delay_min_lag, self.delay_max_lag + 1)
-            print(f"\nActuator delay enabled:")
-            print(f"  Min lag: {self.delay_min_lag} timesteps")
-            print(f"  Max lag: {self.delay_max_lag} timesteps")
-            print(f"  Sampled lag: {self.current_lag} timesteps")
-            print(f"  Buffer size: {buffer_size}")
-        else:
-            self.action_buffer = None
-            self.current_lag = 0
+        self.current_lag = np.random.randint(self.delay_min_lag, self.delay_max_lag + 1)
+        self.pending_target = self.default_pose.copy()
+        self.target_buffer = deque([self.default_pose.copy() for _ in range(self.current_lag + 1)],
+                                   maxlen=self.current_lag + 1)
+        self._floor, self._floor_geoms = floor_contacts(model)
+        self._replay_pose = "stand"
+        self._replay_roll = 0.0
 
     def _update_command(self):
         """Update self.command (fed into obs) based on current policy and commands.
@@ -612,7 +655,7 @@ class PolicyInference:
         if new_policy != self.current_policy:
             self.current_policy = new_policy
             self.ort_session = self.standing_session if new_policy == "standing" else self.walking_session
-            print(f"Switched to {self.current_policy} policy (vel magnitude: {magnitude:.3f})")
+            print(f"Switched to {self.active_policy_name()} (vel magnitude: {magnitude:.3f})")
             self._update_command()
 
     def set_vel_cmd(self, lin_vel_x=0.0, lin_vel_y=0.0, ang_vel_z=0.0):
@@ -620,7 +663,7 @@ class PolicyInference:
         self.vel_cmd = np.array([lin_vel_x, lin_vel_y, ang_vel_z], dtype=np.float32)
         self._update_policy_session()
         self._update_command()
-        print(f"Vel cmd: [{lin_vel_x:.2f}, {lin_vel_y:.2f}, {ang_vel_z:.2f}] [{self.current_policy}]")
+        print(f"Vel cmd: [{lin_vel_x:.2f}, {lin_vel_y:.2f}, {ang_vel_z:.2f}] [{self.active_policy_name()}]")
 
     def toggle_body_pose_mode(self):
         """Toggle body pose control mode on/off."""
@@ -729,11 +772,16 @@ class PolicyInference:
     def get_joint_pos_relative(self):
         """Get joint positions relative to default pose."""
         current_pos = self.data.qpos[self.joint_qpos_indices].copy().astype(np.float32)
+        if self.slack_qpos is not None:
+            current_pos += self.data.qpos[self.slack_qpos]
         return current_pos - self.default_pose
 
     def get_joint_vel(self):
         """Get joint velocities."""
-        return self.data.qvel[self.joint_qvel_indices].copy().astype(np.float32)
+        vel = self.data.qvel[self.joint_qvel_indices].copy().astype(np.float32)
+        if self.slack_qvel is not None:
+            vel += self.data.qvel[self.slack_qvel]
+        return vel
 
     def get_observations(self):
         """Collect observations matching policy input.
@@ -744,8 +792,8 @@ class PolicyInference:
         3. joint_pos (14D) - relative to default
         4. joint_vel (14D)
         5. actions (14D) - last action
-        6. command (13D unified twist/head/body, or 3D legacy)
-        Total: 61D for unified policies, 51D for legacy policies.
+        6. V2 commands (13D) - twist, head pose and body pose
+        Total: 61D (51D with explicit legacy commands)
         """
         obs = []
 
@@ -757,7 +805,7 @@ class PolicyInference:
             obs.append(self.get_raw_accelerometer())
 
         obs.append(self.get_joint_pos_relative())
-        obs.append(self.get_joint_vel() if self.previous_joint_vel is None else self.previous_joint_vel)
+        obs.append(self.get_joint_vel())
         obs.append(self.last_action)
         obs.append(self.command)
 
@@ -779,6 +827,8 @@ class PolicyInference:
             return
         self.ground_pick_mode = True
         self.ground_pick_phase = 0.0
+        self.command[:] = 0.0
+        self.command[0] = 1.0
         self.ort_session = self.ground_pick_session
         self.current_policy = "ground_pick"
         print(f"Ground pick: started (period={self.ground_pick_period:.1f}s)")
@@ -790,23 +840,26 @@ class PolicyInference:
         if self.walking_session:
             self.current_policy = "walking"
             self.ort_session = self.walking_session
-        else:
+        elif self.standing_session:
             self.current_policy = "standing"
             self.ort_session = self.standing_session
+        else:
+            self.current_policy = "sit"
+            self.ort_session = self.sit_session
         self._update_command()
-        print(f"Ground pick: done → back to {self.current_policy}")
+        print(f"Ground pick: done → back to {self.active_policy_name()}")
 
     def update_ground_pick_phase(self, dt: float):
         """Advance the ground pick phase; auto-exit when one full cycle completes."""
         if not self.ground_pick_mode:
             return
         new_phase = self.ground_pick_phase + dt / self.ground_pick_period
-        if new_phase >= 0.7:
+        if new_phase >= self.ground_pick_end_phase:
             self._end_ground_pick()
             return
         self.ground_pick_phase = new_phase
         # ground_pick policies use the first 3 slots (twist) as phase encoding.
-        # Higher slots (head/body) stay at whatever _update_command set them to.
+        self.command.fill(0.0)
         self.command[0] = np.cos(2 * np.pi * self.ground_pick_phase)
         self.command[1] = np.sin(2 * np.pi * self.ground_pick_phase)
         self.command[2] = 0.0
@@ -834,8 +887,8 @@ class PolicyInference:
         if self.slope_mode:
             print(f"Cannot start {name} during slope mode")
             return
-        if name in ("kick_left", "kick_right"):
-            self._place_ball(name)
+        if name.startswith("kick_"):
+            self._place_ball("kick_left" if "left" in name else "kick_right")
         self.behavior_mode = name
         self.behavior_time_left = self.behavior_durations[name]
         self.vel_cmd = np.zeros(3, dtype=np.float32)
@@ -848,18 +901,17 @@ class PolicyInference:
         """Teleport the ball in front of the kicking foot, matching training's
         reset_ball_in_front_of_foot (offset in the robot's yaw frame)."""
         if self.ball_qpos_adr is None or self.ball_qvel_adr is None:
-            print("No ball in scene (kick will swing at air)")
-            return
+            raise ValueError("The kick policy requires a ball with a ball_free joint")
         adr = self._trunk_qpos_adr
         x, y = float(self.data.qpos[adr]), float(self.data.qpos[adr + 1])
         qw, qx, qy, qz = self.data.qpos[adr + 3:adr + 7]
         yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
-        off_y = -BALL_OFFSET_ABS_Y if behavior == "kick_right" else BALL_OFFSET_ABS_Y
-        bx = x + math.cos(yaw) * BALL_OFFSET_X - math.sin(yaw) * off_y
-        by = y + math.sin(yaw) * BALL_OFFSET_X + math.cos(yaw) * off_y
-        self.data.qpos[self.ball_qpos_adr:self.ball_qpos_adr + 7] = [bx, by, BALL_RADIUS, 1, 0, 0, 0]
-        self.data.qvel[self.ball_qvel_adr:self.ball_qvel_adr + 6] = 0.0
         foot = behavior.split("_")[1]
+        off_x, off_y, radius = self.kick_placements[foot]
+        bx = x + math.cos(yaw) * off_x - math.sin(yaw) * off_y
+        by = y + math.sin(yaw) * off_x + math.cos(yaw) * off_y
+        self.data.qpos[self.ball_qpos_adr:self.ball_qpos_adr + 7] = [bx, by, radius, 1, 0, 0, 0]
+        self.data.qvel[self.ball_qvel_adr:self.ball_qvel_adr + 6] = 0.0
         print(f"Ball placed at ({bx:.3f}, {by:.3f}) in front of the {foot} foot")
 
     def update_behavior(self, dt: float):
@@ -885,7 +937,7 @@ class PolicyInference:
             self.current_policy = "sit"
             self.ort_session = self.sit_session
         self._update_command()
-        print(f"{name}: done → back to {self.current_policy}")
+        print(f"{name}: done → back to {self.active_policy_name()}")
 
     def toggle_sit(self):
         """Toggle sitting on/off (Y key).
@@ -924,8 +976,107 @@ class PolicyInference:
             else:
                 self.current_policy = "walking"
             self.ort_session = self.standing_session if self.current_policy == "standing" else self.walking_session
-            print(f"Sit: OFF → back to {self.current_policy}")
+            print(f"Sit: OFF → back to {self.active_policy_name()}")
         self._update_command()
+
+    def active_gait(self):
+        if not self.gait_bank:
+            return None
+        return self.gait_bank[self.gait_index]
+
+    def active_policy_name(self):
+        if self.current_policy == "walking":
+            return self.active_gait()["name"]
+        if self.current_policy == "sit" and self.is_sitstand:
+            return "sitstand"
+        return self.current_policy
+
+    def apply_gait_limits(self, gait=None):
+        gait = gait or self.active_gait()
+        if not gait:
+            return
+        for key, value in gait["limits"].items():
+            setattr(self, key, value)
+
+    def apply_gait(self, index):
+        if not self.gait_bank:
+            return
+        self.gait_index = index % len(self.gait_bank)
+        gait = self.gait_bank[self.gait_index]
+        self.walking_session = gait["session"]
+        if self.current_policy == "walking":
+            self.ort_session = gait["session"]
+        if gait["kind"] == "fastrun":
+            self._fastrun_index = self.gait_index
+        self.apply_gait_limits(gait)
+        clipped = float(np.clip(self.vel_cmd[0], self.vel_min_x, self.vel_max_x))
+        self.vel_cmd[0] = clipped
+        self._update_command()
+        print(f"Gait: {gait['name']}  cmd={clipped:.2f} m/s  cap={self.vel_max_x:.2f} "
+              f"(pose kept)")
+    def next_gait_index(self):
+        if len(self.gait_bank) < 2:
+            return None
+        walk = next((i for i, gait in enumerate(self.gait_bank) if gait["kind"] == "walk"), None)
+        if walk is not None and self._fastrun_index is not None:
+            return self._fastrun_index if self.active_gait()["kind"] == "walk" else walk
+        return (self.gait_index + 1) % len(self.gait_bank)
+
+    def cycle_gait(self):
+        index = self.next_gait_index()
+        if index is None:
+            print("No alternate gait loaded")
+        else:
+            self.apply_gait(index)
+
+    def named_gait_index(self, needle):
+        return next((i for i, gait in enumerate(self.gait_bank)
+                     if needle.casefold() in gait["name"].casefold()), None)
+
+    def select_gait_named(self, needle):
+        index = self.named_gait_index(needle)
+        if index is None:
+            print(f"No gait labeled {needle}")
+        else:
+            self.apply_gait(index)
+
+    def policy_shortcuts(self):
+        shortcuts = []
+        next_index = self.next_gait_index()
+        if next_index is not None:
+            shortcuts.append(("C", self.gait_bank[next_index]["name"]))
+            for key, needle in GAIT_KEYS.items():
+                index = self.named_gait_index(needle)
+                if index is not None:
+                    shortcuts.append((key, self.gait_bank[index]["name"]))
+        if self.ground_pick_session is not None:
+            shortcuts.append(("G", "ground_pick"))
+        if self.sit_session is not None:
+            shortcuts.append(("Y", "sitstand" if self.is_sitstand else "sit"))
+        elif self.slope_session is not None:
+            shortcuts.append(("Y", "slope"))
+        shortcuts.extend((BEHAVIOR_KEYS[name], name) for name in self.behavior_sessions)
+        return shortcuts
+
+    def overlay_texts(self, achieved_x=0.0):
+        labels = ["policy"]
+        values = [self.active_policy_name()]
+        keys = [f"{key} {name}" for key, name in self.policy_shortcuts()]
+        if self.walking_session is not None:
+            labels.extend(("cmd / real", "cap"))
+            values.extend((f"{self.vel_cmd[0]:.2f} / {achieved_x:.2f} m/s",
+                           f"{self.vel_max_x:.2f} m/s"))
+            if not (self.head_mode or self.body_pose_mode):
+                keys.extend(("W/S speed", "SPACE stop"))
+        if self.head_mode or self.body_pose_mode:
+            keys.append("SPACE reset head" if self.head_mode else "SPACE reset body")
+        keys.append("P push")
+        return [
+            (None, mujoco.mjtGridPos.mjGRID_TOPLEFT,
+             "\n".join(labels), "\n".join(values)),
+            (None, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT,
+             "keys", "\n".join(keys)),
+        ]
 
     def toggle_head_mode(self):
         """Toggle head control mode on/off."""
@@ -936,41 +1087,31 @@ class PolicyInference:
         else:
             print("Head mode: OFF")
 
-    def infer(self, obs=None):
+    def infer(self):
         """Run policy inference and return action."""
-        if obs is None:
-            obs = self.get_observations()
+        obs = self.get_observations()
         obs_batch = obs.reshape(1, -1)
-        action = self.ort_session.run([self.output_name], {self.input_name: obs_batch})[0]
+        action = self.ort_session.run(None, {self.ort_session.get_inputs()[0].name: obs_batch})[0]
         action = action.squeeze(0).astype(np.float32)
         self.last_action = action.copy()
-        if self.standup_task:
-            # StandUp's actor observes the previous control frame's encoder velocity.
-            self.previous_joint_vel = self.get_joint_vel()
         return action
 
-    def apply_action(self, action):
-        """Apply action to MuJoCo controls with optional delay."""
-        if self.use_delay:
-            if self.fill_first_action:
-                # mjlab backfills a newly reset actuator buffer with its first target.
-                self.action_buffer[:] = [action.copy()] * len(self.action_buffer)
-                self.fill_first_action = False
-            self.action_buffer[self.buffer_index] = action.copy()
-            delayed_index = (self.buffer_index - self.current_lag) % len(self.action_buffer)
-            delayed_action = self.action_buffer[delayed_index]
-            self.buffer_index = (self.buffer_index + 1) % len(self.action_buffer)
-            target_positions = self.default_pose + delayed_action * self.action_scale
-        else:
-            target_positions = self.default_pose + action * self.action_scale
-
+    def apply_action(self, action, *, defer_substeps=False):
+        """Publish the policy target for the following physics substeps."""
+        target_positions = self.default_pose + np.asarray(action) * self.action_scale
         # Legacy mode: head_offset is an external perturbation added on top of
         # the policy output. New mode: head_offset is a COMMAND fed into the
         # policy's obs, so the policy itself produces the offset head pose.
         if not self.new_cmd_obs:
             target_positions = target_positions.copy()
             target_positions[5:9] += self.head_offset
-        self.set_position_targets(target_positions)
+        self.pending_target = target_positions.copy()
+        if not defer_substeps:
+            self.apply_substep_target()
+
+    def apply_substep_target(self):
+        self.target_buffer.append(self.pending_target)
+        self.set_position_targets(self.target_buffer[0])
 
     def set_position_targets(self, target_positions):
         """Send joint position targets to the actuators.
@@ -982,6 +1123,62 @@ class PolicyInference:
             self.bam_ctrl.q_target[:] = target_positions
         else:
             self.data.ctrl[:] = target_positions
+
+    def reset_to_pose(self, pose: str, roll_deg: float | None = None):
+        """Put the robot on the floor in a training-style contact pose and clear policy state."""
+        if roll_deg is None:
+            roll_deg = 0.0 if pose == "stand" else self._replay_roll
+        if pose == "stand":
+            roll_deg = 0.0
+        qpos = ground_contact_pose(self.model, self._floor, self._floor_geoms, pose, roll_deg)
+        mujoco.mj_resetData(self.model, self.data)
+        self.data.qpos[:] = qpos
+        self.data.qvel[:] = 0
+        self.last_action[:] = 0
+        self.vel_cmd[:] = 0
+        self.head_offset[:] = 0
+        self.body_cmd[:] = 0
+        self.sit_mode = False
+        self.slope_mode = False
+        self.ground_pick_mode = False
+        self.ground_pick_phase = 0.0
+        self.behavior_mode = None
+        self.behavior_time_left = 0.0
+        self.head_mode = False
+        self.body_pose_mode = False
+        if self.use_delay:
+            self.current_lag = np.random.randint(self.delay_min_lag, self.delay_max_lag + 1)
+        self.pending_target = self.default_pose.copy()
+        self.target_buffer = deque([self.default_pose.copy() for _ in range(self.current_lag + 1)],
+                                   maxlen=self.current_lag + 1)
+        if self.bam_ctrl is not None:
+            for field in (self.model.dof_frictionloss, self.model.dof_damping):
+                field[self.bam_ctrl.dof_indexes] = 0
+            self.bam_ctrl.reset()
+        if self.walking_session:
+            self.current_policy = "walking"
+            self.ort_session = self.walking_session
+        elif self.standing_session:
+            self.current_policy = "standing"
+            self.ort_session = self.standing_session
+        elif self.sit_session:
+            self.current_policy = "sit"
+            self.ort_session = self.sit_session
+        self.set_position_targets(self.default_pose)
+        mujoco.mj_forward(self.model, self.data)
+        if self.kick_placements:
+            self._place_ball(f"kick_{next(iter(self.kick_placements))}")
+        self._update_command()
+        self._replay_pose = pose
+        self._replay_roll = float(roll_deg)
+        extra = f" roll={self._replay_roll:.0f}°" if pose in ("prone", "supine") else ""
+        print(f"Reset: {pose}{extra} → {self.active_policy_name()}")
+
+    def nudge_replay_roll(self, delta_deg: float):
+        if self._replay_pose not in ("prone", "supine"):
+            print("Roll offset applies to prone/supine resets (press 2 or 3 first)")
+            return
+        self.reset_to_pose(self._replay_pose, self._replay_roll + delta_deg)
 
 
 # ---------------------------------------------------------------------------
@@ -1259,11 +1456,15 @@ class OdomAnchorOverlay:
 
 def main():
     parser = argparse.ArgumentParser(description="Run ONNX policy in MuJoCo")
-    parser.add_argument("--task", choices=[standup_replay.TASK_ID], help="Training task for a standalone OpenMD StandUp ONNX; inferred from tagged exports.")
-    parser.add_argument("--start-pose", choices=standup_replay.START_POSES, help="Reproducible starting pose for OpenMD StandUp (default: stand).")
-    parser.add_argument("--roller", action="store_true", help="Use roller skate robot XML (robot_walk_rollers.xml)")
-    parser.add_argument("--scene", type=str, default=None, help="Path to a scene XML, overriding the default pick (e.g. src/mjlab_microduck/robot/microduck/scene_allcollisions.xml)")
+    parser.add_argument("--roller", action="store_true", help="Use the V2 roller-foot scene")
+    parser.add_argument("--task", help="Registered V2 training task ID; selects its native collision and backlash family.")
+    parser.add_argument("--scene", type=str, default=None, help="Path to a scene XML, overriding the default pick (e.g. src/mjlab_microduck/robot/openmd_v2/scene_allcollisions.xml)")
     parser.add_argument("--walking", type=str, default=None, help="Path to walking policy ONNX file")
+    parser.add_argument("--walking-b", type=str, default=None, help="Second walking ONNX; C switches gaits")
+    parser.add_argument("--walking-c", type=str, default=None, help="Third walking ONNX; labels containing 6000/8000 can be selected with 6/8")
+    parser.add_argument("--walking-label", type=str, default=None, help="Label printed for --walking")
+    parser.add_argument("--walking-b-label", type=str, default=None, help="Label printed for --walking-b")
+    parser.add_argument("--walking-c-label", type=str, default=None, help="Label printed for --walking-c")
     parser.add_argument("--standing", "-s", type=str, default=None, help="Path to standing policy ONNX file")
     parser.add_argument("--ground-pick", type=str, default=None, help="Path to ground pick policy ONNX file (press G to activate)")
     parser.add_argument("--sit", type=str, default=None, help="Path to OLD one-way sitting policy ONNX file (press Y to sit, Y again switches back to standing/walking policy)")
@@ -1271,21 +1472,26 @@ def main():
     parser.add_argument("--slope", type=str, default=None, help="Path to slope policy ONNX file (press Y to toggle)")
     parser.add_argument("--kick-left", type=str, default=None, help="Path to LEFT-foot ball kick policy ONNX (press K to trigger). Requires --new-cmd-obs. Loads a scene with a ball.")
     parser.add_argument("--kick-right", type=str, default=None, help="Path to RIGHT-foot ball kick policy ONNX (press L to trigger). Requires --new-cmd-obs. Loads a scene with a ball.")
+    parser.add_argument("--kick-left-mirror", type=str, default=None,
+                        help="Right-foot kick ONNX, mirrored at inference into a left kick (press J). "
+                             "Uses the same left-foot ball as --kick-left.")
     parser.add_argument("--roulade", type=str, default=None, help="Path to roulade (forward roll) policy ONNX (press R to trigger). Requires --new-cmd-obs.")
     parser.add_argument("--kick-duration", type=float, default=3.0, help="Seconds a kick policy stays active before handing back to standing/walking (default: 3.0)")
     parser.add_argument("--roulade-duration", type=float, default=2.0, help="Seconds the roulade policy stays active before handing back to standing/walking (default: 2.0, ~the roll itself; the standing/walking policy takes over for the settle)")
     parser.add_argument("--lin-vel-x", type=float, default=0.0, help="Initial linear velocity X command (m/s)")
     parser.add_argument("--lin-vel-y", type=float, default=0.0, help="Initial linear velocity Y command (m/s)")
     parser.add_argument("--ang-vel-z", type=float, default=0.0, help="Initial angular velocity Z command (rad/s)")
-    parser.add_argument("--action-scale", type=float, help="Action scale (OpenMD StandUp uses ONNX metadata when present; otherwise 1.0)")
+    parser.add_argument("--action-scale", type=float, default=1.0, help="Action scale (default: 1.0)")
     parser.add_argument("--raw-accelerometer", action="store_true", help="Use raw accelerometer instead of projected gravity")
-    parser.add_argument("--delay", type=int, nargs='*', default=None, help="Enable actuator delay: --delay MIN MAX or --delay LAG")
+    parser.add_argument("--delay", type=int, nargs='*', default=None, help="Actuator lag in 5 ms physics steps (default: training range); --delay 0 disables")
     parser.add_argument("--debug", action="store_true", help="Print observations and actions")
     parser.add_argument("--save-csv", type=str, default=None, help="Save observations and actions to CSV file")
     parser.add_argument("--record", type=str, default=None, help="Enable recording mode: save observations to pickle file on Ctrl+C")
     parser.add_argument("--switch-threshold", type=float, default=0.05, help="Vel command magnitude threshold for walking/standing switch (default: 0.05)")
+    parser.add_argument("--ground-pick-end-phase", type=float, default=1.0,
+                        help="Ground-pick handoff at normalized phase (1.0 for a full cycle; 0.7 for a board-style handoff)")
     parser.add_argument("--ground-pick-period", type=float, default=4.0, help="Ground pick phase period in seconds (default: 4.0)")
-    parser.add_argument("--new-cmd-obs", action="store_true",
+    parser.add_argument("--new-cmd-obs", action=argparse.BooleanOptionalAction, default=True,
                         help="Use the unified 13D command obs layout (twist+head_pose+body_pose). "
                              "Required for policies trained with the new pose-command-tracking setup. "
                              "Old policies (51D obs, head_offset added to ctrl) need this flag OFF.")
@@ -1317,7 +1523,7 @@ def main():
                              "limiter of the voltage model (as bam models it); with --no-bam the "
                              "actuator force is clipped to +/- current_limit * kt. Training runs "
                              "WITHOUT a current limit, so the default is off (<=0). "
-                             "hd1910/hls2909 replay: pass --no-bam and a matching --motor.")
+                             "V2 replay uses the HD-1910 m6 voltage model by default.")
     parser.add_argument("--foot-friction", type=float, default=None,
                         help="Override the foot sliding friction (mu) to emulate the real grippy "
                              "PU sole. Training used mu~1.0 (range 0.7-1.3); real PU is likely "
@@ -1339,70 +1545,32 @@ def main():
 
     if not args.walking and not args.standing and not args.sitstand:
         parser.error("At least one of --walking, --standing or --sitstand must be provided")
-    standing_only = bool(args.standing) and not any((
-        args.walking, args.sitstand, args.sit, args.kick_left, args.kick_right,
-        args.ground_pick, args.slope, args.roulade,
-    ))
-    standing_session = ort.InferenceSession(args.standing) if args.standing else None
-    exported_task = standing_session.get_modelmeta().custom_metadata_map.get("task_id") if standing_session else None
-    try:
-        standup_task = standup_replay.select_task(args.task, exported_task, standing_only)
-    except ValueError as exc:
-        parser.error(str(exc))
-    if standup_task:
-        if args.roller or (args.scene and Path(args.scene).resolve() != standup_replay.SCENE):
-            parser.error(f"{standup_replay.TASK_ID} requires {standup_replay.SCENE.name}")
-        if args.no_bam or args.raw_accelerometer or args.motor != BAM_MOTOR_NAME or args.model not in (None, BAM_MODEL):
-            parser.error(f"{standup_replay.TASK_ID} uses HD-1910 m6 BAM and projected gravity")
-        args.scene = str(standup_replay.SCENE)
-        args.new_cmd_obs = True
-        if args.delay is None:
-            args.delay = [1]  # Four physics substeps, the low end of the trained BAM delay range.
-        print(f"Task: {standup_replay.TASK_ID}; start pose: {args.start_pose or 'stand'}")
-    elif args.start_pose:
-        parser.error("--start-pose requires the OpenMD StandUp task")
-    elif not standing_only and exported_task == standup_replay.TASK_ID:
-        print("Multiple policies selected. Using the generic scene, HOME and observation settings "
-              "specified for this combined replay.")
-    elif standing_only and not exported_task:
-        print(f"Standing ONNX has no task_id; using the generic replay settings. "
-              f"For OpenMD StandUp, pass --task {standup_replay.TASK_ID}.")
     if args.sitstand and not args.new_cmd_obs:
         parser.error("--sitstand policies use the unified 13D command obs (61D); add --new-cmd-obs")
-    if (args.kick_left or args.kick_right or args.roulade) and not args.new_cmd_obs:
-        parser.error("--kick-left/--kick-right/--roulade policies use the unified 13D command obs (61D); add --new-cmd-obs")
-    if (args.kick_left or args.kick_right or args.roulade) and args.roller:
+    if (args.kick_left or args.kick_right or args.kick_left_mirror or args.roulade) and not args.new_cmd_obs:
+        parser.error("--kick-left/--kick-right/--kick-left-mirror/--roulade policies use the unified 13D command obs (61D); add --new-cmd-obs")
+    if (args.kick_left or args.kick_right or args.kick_left_mirror or args.roulade) and args.roller:
         parser.error("kick/roulade policies are trained on the walking robot, not the roller model")
 
-    # Parse delay arguments
-    delay_min_lag = 0
-    delay_max_lag = 0
-    if args.delay is not None:
-        if len(args.delay) == 0:
-            delay_min_lag = 1
-            delay_max_lag = 2
-        elif len(args.delay) == 1:
-            delay_min_lag = args.delay[0]
-            delay_max_lag = args.delay[0]
-        elif len(args.delay) == 2:
-            delay_min_lag = args.delay[0]
-            delay_max_lag = args.delay[1]
-        else:
-            print("Error: --delay accepts 0, 1, or 2 arguments")
-            return
+    if args.slope and not args.scene:
+        parser.error("Slope traversal needs an explicitly prepared inclined --scene; registered V2 rollers run on flat terrain")
+    delays = args.delay or [BAM_PARAMETERS["delay_min_lag"], BAM_PARAMETERS["delay_max_lag"]]
+    if len(delays) > 2 or min(delays) < 0 or delays[0] > delays[-1]:
+        parser.error("--delay expects a nonnegative lag or an ordered MIN MAX in 5 ms steps")
+    delay_min_lag, delay_max_lag = delays[0], delays[-1]
 
-    # Load MuJoCo model. Kick policies get a scene with a ball to kick.
-    # --scene overrides everything (any scene whose robot has the standard
-    # 14-servo layout works, e.g. scene_allcollisions.xml).
-    if args.scene:
-        xml_path = args.scene
-    elif args.roller:
-        xml_path = MICRODUCK_ROLLERS_XML
-    elif args.kick_left or args.kick_right:
-        xml_path = MICRODUCK_BALL_XML
-    else:
-        xml_path = MICRODUCK_XML
+    kick_sides = [side for side in ("left", "right") if getattr(args, f"kick_{side}")]
+    if args.kick_left_mirror and "left" not in kick_sides:
+        kick_sides.insert(0, "left")
+    needs_body = bool(kick_sides or args.sit or args.sitstand or args.standing or args.roulade or args.ground_pick)
+    if args.scene and args.task:
+        parser.error("Choose --task for its training scene or --scene for a custom scene")
+    xml_path = Path(args.scene) if args.scene else replay_scene(args.task, args.roller, needs_body)
+    if args.task and "BallKick" in args.task and not kick_sides:
+        kick_sides = ["left" if "-Left-" in args.task else "right"]
     print(f"Loading MuJoCo model from: {xml_path}")
+    scene, kick_placements = replay_spec(xml_path, kick_sides)
+    args.roller = any(j.name.startswith("passive_") and "wheel" in j.name for j in scene.joints)
     bam_ctrl = None
     if not args.no_bam:
         # Same actuator the policies are trained against in warp (BAM
@@ -1412,17 +1580,14 @@ def main():
         bam_model = load_bam_model(args.kp_fw, args.vin, args.current_limit)
         vin_drop_resistance = args.vin_drop_resistance if args.vin_drop_resistance > 0 else None
         model, data, bam_ctrl, _bam_names = load_mujoco_with_bam(
-            xml_path, bam_model, 0.005, vin_drop_resistance, BAM_VIN_MIN)
+            scene, bam_model, 0.005, vin_drop_resistance, BAM_VIN_MIN)
     else:
-        model = mujoco.MjModel.from_xml_path(xml_path)
+        model = scene.compile()
         model.opt.timestep = 0.005
         data = mujoco.MjData(model)
         print("Legacy MuJoCo position actuators (--no-bam): NOT the actuator the policy was trained with")
 
-    # (--no-bam only) XL330 firmware current limit. The motors saturate current
-    # at ~1.75 A; since torque = kt * current, this caps the actuator force at
-    # +/- kt * I_max. With BAM the limiter is modelled inside the voltage
-    # controller instead (see load_bam_model). kt comes from the bam package.
+    # Optional XML-position-actuator comparison uses the motor's torque constant.
     if args.no_bam and args.current_limit and args.current_limit > 0:
         from bam.model import load_model
         _model = args.model or {"hd1910": "m6", "hls2909": "m1"}.get(args.motor, "m6")
@@ -1459,37 +1624,33 @@ def main():
         model, data,
         bam_ctrl=bam_ctrl,
         walking_onnx_path=args.walking,
+        walking_b_onnx_path=args.walking_b,
+        walking_c_onnx_path=args.walking_c,
+        walking_label=args.walking_label,
+        walking_b_label=args.walking_b_label,
+        walking_c_label=args.walking_c_label,
         action_scale=args.action_scale,
         delay_min_lag=delay_min_lag,
         delay_max_lag=delay_max_lag,
         standing_onnx_path=args.standing,
-        standing_session=standing_session,
-        standup_task=standup_task,
         switch_threshold=args.switch_threshold,
         use_projected_gravity=not args.raw_accelerometer,
         ground_pick_onnx_path=args.ground_pick,
         ground_pick_period=args.ground_pick_period,
+        ground_pick_end_phase=args.ground_pick_end_phase,
         sit_onnx_path=args.sit,
         new_cmd_obs=args.new_cmd_obs,
         slope_onnx_path=args.slope,
         sitstand_onnx_path=args.sitstand,
         kick_left_onnx_path=args.kick_left,
         kick_right_onnx_path=args.kick_right,
+        kick_left_mirror_onnx_path=args.kick_left_mirror,
         roulade_onnx_path=args.roulade,
         kick_duration=args.kick_duration,
         roulade_duration=args.roulade_duration,
+        kick_placements=kick_placements,
     )
     policy.set_vel_cmd(args.lin_vel_x, args.lin_vel_y, args.ang_vel_z)
-
-    # Set realistic wheel bearing friction for roller inference (must be done
-    # programmatically — non-zero frictionloss in the XML breaks training)
-    if args.roller:
-        import re
-        for j in range(model.njnt):
-            name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j)
-            if name and re.match(r"^passive_.*", name):
-                dof_adr = model.jnt_dofadr[j]
-                model.dof_frictionloss[dof_adr] = 0.003
 
     # Per-mode velocity command limits matching training ranges
     if args.roller:
@@ -1502,23 +1663,16 @@ def main():
         policy.vel_min_y = 0.0
         policy.vel_max_ang = 1.0      # ±1.0 rad heading error
     else:
-        policy.vel_max_x = 0.3
-        policy.vel_min_x = -0.3
-        policy.vel_max_y = 0.2
-        policy.vel_min_y = -0.2
-        policy.vel_max_ang = 1.5
+        policy.apply_gait_limits()
 
     # Set initial position to default pose
     freejoint_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")
     qpos_adr = model.jnt_qposadr[freejoint_id]
-    if standup_task:
-        standup_replay.set_start_pose(model, data, args.start_pose or "stand")
-    else:
-        data.qpos[qpos_adr:qpos_adr + 3] = [0., 0., 0.1385 if args.roller else 0.125]
-        data.qpos[qpos_adr + 3:qpos_adr + 7] = [1, 0, 0, 0]
-        data.qpos[policy.joint_qpos_indices] = policy.default_pose
+    mujoco.mj_resetDataKeyframe(model, data, model.key("STAND").id)
+    if kick_sides:
+        policy._place_ball(f"kick_{kick_sides[0]}")
     if bam_ctrl is not None:
-        bam_ctrl.reset()   # clears voltage-drop state, q_target = current qpos
+        bam_ctrl.reset()
     policy.set_position_targets(policy.default_pose)
     mujoco.mj_forward(model, data)
 
@@ -1545,23 +1699,15 @@ def main():
     print(f"Simulation timestep: {model.opt.timestep}s")
     print(f"Observation size: {test_obs.size} (expected: {expected_obs_size})")
     if policy.walking_session:
-        print(f"Walking policy: loaded")
+        names = ", ".join(gait["name"] for gait in policy.gait_bank)
+        print(f"Walking policies: [{names}]")
     if policy.standing_session:
         print(f"Standing policy: loaded  (body pose: z=±{BODY_CMD_MAX_Z*1000:.0f}mm, pitch/roll=±{math.degrees(BODY_CMD_MAX_ANGLE):.0f}°)")
     if policy.walking_session and policy.standing_session:
         print(f"  Switch threshold: {policy.switch_threshold} (vel cmd magnitude)")
-    if policy.ground_pick_session:
-        print(f"Ground pick policy: loaded  (press G)")
-    if policy.sit_session:
-        kind = "Sitstand" if policy.is_sitstand else "Sit"
-        print(f"{kind} policy: loaded  (press Y to toggle)")
-    if policy.slope_session:
-        print(f"Slope policy: loaded  (press Y to toggle, passive descent)")
-    _behavior_keys = {"kick_left": "K", "kick_right": "L", "roulade": "R"}
     for _name in policy.behavior_sessions:
-        print(f"{_name} policy: loaded  (press {_behavior_keys[_name]}, "
-              f"auto-return after {policy.behavior_durations[_name]:.1f}s)")
-    print(f"Active policy: {policy.current_policy}")
+        print(f"{_name}: auto-return after {policy.behavior_durations[_name]:.1f}s")
+    print(f"Active policy: {policy.active_policy_name()}")
     print("Close viewer window to exit")
     print()
 
@@ -1571,7 +1717,6 @@ def main():
 
     # Rolling buffer of trunk world-frame xy velocity over the last 1 s, used
     # to print a running average so we can compare commanded vs achieved speed.
-    from collections import deque
     _vel_window_steps = max(1, int(round(1.0 / control_dt)))   # ≈ 50 @ 50 Hz
     vel_history = deque(maxlen=_vel_window_steps)
 
@@ -1579,26 +1724,6 @@ def main():
     recorded_observations = [] if args.record else None
     policy_enabled = not args.record
     policy_enable_time = None
-    original_kp = None
-    if args.record:
-        original_kp = model.actuator_gainprm[:, 0].copy()
-
-    # Standby (--record) gains: the legacy path sets the position-actuator kp
-    # to 2.0 (XML kp 0.55 ~ kp_fw 200). Under BAM apply the same ratio to the
-    # firmware gain so both paths hold with the same relative stiffness.
-    _XML_KP_NOMINAL = 0.55
-    _STANDBY_KP = 2.0
-
-    def set_standby_gains(on: bool):
-        if bam_ctrl is not None:
-            bam_ctrl.model.actuator.kp = args.kp_fw * (_STANDBY_KP / _XML_KP_NOMINAL if on else 1.0)
-            print(f"  BAM kp_fw set to {bam_ctrl.model.actuator.kp:.0f}")
-            return
-        for i in range(model.nu):
-            kp = _STANDBY_KP if on else original_kp[i]
-            model.actuator_gainprm[i, 0] = kp
-            model.actuator_biasprm[i, 1] = -kp
-
     # Cache the trunk freejoint qvel address so the push handler can write to
     # the trunk's world-frame linear velocity directly (qvel[0..3]).
     _freejoint_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "trunk_base_freejoint")
@@ -1685,10 +1810,16 @@ def main():
                 # target (no fresh ctrl writes).
                 policy_enabled = not policy_enabled
                 print(f"Policy inference: {'ON' if policy_enabled else 'OFF (paused)'}")
+            elif key == "c":
+                policy.cycle_gait()
+            elif key in GAIT_KEYS:
+                policy.select_gait_named(GAIT_KEYS[key])
             elif key == "g":
                 policy.trigger_ground_pick()
             elif key == "k":
                 policy.trigger_behavior("kick_left")
+            elif key == "j":
+                policy.trigger_behavior("kick_left_mirror")
             elif key == "l":
                 policy.trigger_behavior("kick_right")
             elif key == "r":
@@ -1708,6 +1839,13 @@ def main():
                 policy.toggle_body_pose_mode()
             elif key == "p":
                 random_push()
+            elif key in ("1", "2", "3", "4", "5"):
+                poses = {"1": "stand", "2": "prone", "3": "supine", "4": "side", "5": "opposite_side"}
+                policy.reset_to_pose(poses[key])
+            elif key == "[":
+                policy.nudge_replay_roll(-5.0)
+            elif key == "]":
+                policy.nudge_replay_roll(5.0)
             elif key == "a":
                 if policy.head_mode:
                     policy.head_offset[3] = np.clip(policy.head_offset[3] + policy.head_step, -policy.head_max, policy.head_max)
@@ -1751,28 +1889,29 @@ def main():
                     # WASD convenience: W = accelerate one step
                     new_x = np.clip(policy.vel_cmd[0] + policy.vel_step_x, policy.vel_min_x, policy.vel_max_x)
                     policy.set_vel_cmd(new_x, policy.vel_cmd[1], policy.vel_cmd[2])
+                    if policy.walking_session and new_x >= policy.vel_max_x - 1e-9:
+                        print(f"{policy.active_gait()['name']}: forward limit {policy.vel_max_x:.2f} m/s")
         except Exception as e:
             print(f"Key press error: {e}")
 
-    print("\nKeyboard controls (type in THIS terminal — the viewer window no longer captures keys):")
+    print("\nKeyboard controls (click the MuJoCo window, then type):")
     print("  [ Velocity mode (default) ]")
-    print("  UP arrow:         increase lin_vel_x (push/accelerate)")
-    print("  DOWN arrow:       decrease lin_vel_x (0=coast, negative=brake)")
-    print("  W / S:            accelerate / brake lin_vel_x stepwise (WASD convenience)")
-    if args.roller:
-        print("  LEFT/RIGHT arrow: turn left/right (ang_vel_z heading error)")
-        print("  A / E:            turn left/right (ang_vel_z, incremental)")
-    else:
-        print("  LEFT/RIGHT arrow: strafe left/right (lin_vel_y)")
-        print("  A / E:            turn left/right (ang_vel_z)")
-    print("  SPACE:            coast (zero all commands)")
+    if policy.walking_session:
+        print(f"  W / S:            step lin_vel_x (current cap {policy.vel_max_x:.2f} m/s)")
+        print("  UP / DOWN:        set lin_vel_x to the current gait max / min")
+        if args.roller:
+            print("  LEFT / RIGHT:     turn left/right (incremental)")
+        else:
+            print("  LEFT / RIGHT:     strafe left/right")
+        print("  A / E:            turn left/right (max angular command)")
+        print("  SPACE:            zero velocity commands")
+    for key, name in policy.policy_shortcuts():
+        print(f"  {key}:                {name}")
     print("  T:                toggle policy inference on/off (paused = motors hold last target)")
-    print("  G:                trigger ground pick (requires --ground-pick)")
-    print("  Y:                toggle sit (with --sit/--sitstand) or slope mode (with --slope)")
-    print("  K:                kick with LEFT foot (requires --kick-left)")
-    print("  L:                kick with RIGHT foot (requires --kick-right)")
-    print("  R:                roulade / forward roll (requires --roulade)")
     print(f"  P:                random push (trunk vel = {PUSH_MAX:.1f} m/s in random direction)")
+    print("  1 / 2 / 3:        reset to stand / prone / supine")
+    print("  4 / 5:            reset to side / opposite side")
+    print("  [ / ]:            supine or prone roll ±5° and reset")
     print("  Q:                quit")
     print("  [ Body pose mode — press B to toggle ]")
     print(f"  UP/DOWN arrow:    Δz ±10mm  (max ±{BODY_CMD_MAX_Z*1000:.0f}mm)")
@@ -1788,8 +1927,21 @@ def main():
     print("  A / E:            head_roll ±step")
     print("  SPACE:            reset head offset to zero")
 
+    _viewer_repeat = [None, 0.0]
+
+    def on_viewer_key(keycode: int) -> None:
+        name = glfw_keycode_to_name(keycode)
+        if name is None:
+            return
+        now = time.monotonic()
+        if _viewer_repeat[0] == name and now - _viewer_repeat[1] < 0.15:
+            return
+        _viewer_repeat[0], _viewer_repeat[1] = name, now
+        term.push(name)
+
     with TerminalInput() as term, \
-         mujoco.viewer.launch_passive(model, data, show_left_ui=False, show_right_ui=False) as viewer:
+         mujoco.viewer.launch_passive(model, data, key_callback=on_viewer_key,
+                                      show_left_ui=False, show_right_ui=False) as viewer:
         odom_overlay = OdomAnchorOverlay(model, load_odom_anchor_sets(args.odom_anchor_points)) \
             if args.odom_anchor_points else None
         odom_compare = OdomCompare(model, load_odom_anchor_sets()) if args.odom_compare else None
@@ -1799,13 +1951,10 @@ def main():
         start_time = time.time()
 
         if args.record:
-            policy_enable_time = start_time + 1.0
+            policy_enable_time = data.time + 1.0
             print("Recording mode: policy will be enabled after 1 second standby")
-            set_standby_gains(True)
-            print("  Standby mode: kp set to 2.0 (XML units)")
 
         try:
-            prev_step_time = time.time()
 
             while viewer.is_running() and not quit_requested:
                 step_start = time.time()
@@ -1814,23 +1963,17 @@ def main():
                     handle_key(key)
 
                 if not policy_enabled and policy_enable_time is not None:
-                    if step_start >= policy_enable_time:
+                    if data.time >= policy_enable_time:
                         policy_enabled = True
-                        if original_kp is not None:
-                            set_standby_gains(False)
-                            print("Policy inference enabled (after 1s standby)")
-                            print(f"  Restored original kp gains (range: [{original_kp.min():.2f}, {original_kp.max():.2f}])")
+                        policy_enable_time = None
+                        print("Policy inference enabled (after 1 s simulated standby)")
 
-                actual_dt = step_start - prev_step_time
-                prev_step_time = step_start
+                policy.update_ground_pick_phase(control_dt)
+                policy.update_behavior(control_dt)
 
-                policy.update_ground_pick_phase(actual_dt)
-                policy.update_behavior(actual_dt)
-
-                obs = policy.get_observations()
                 if policy_enabled:
-                    action = policy.infer(obs)
-                    policy.apply_action(action)
+                    action = policy.infer()
+                    policy.apply_action(action, defer_substeps=True)
                 else:
                     # Paused: keep last ctrl, don't query the policy. Motors
                     # hold position. Use a zero action just so downstream
@@ -1868,6 +2011,7 @@ def main():
                     )
 
                 if csv_data is not None:
+                    obs = policy.get_observations()
                     row = {'step': control_step_count, 'time': control_step_count * control_dt}
                     for i in range(obs.size):
                         row[f'obs_{i}'] = obs[i]
@@ -1876,12 +2020,14 @@ def main():
                     csv_data.append(row)
 
                 if recorded_observations is not None:
+                    obs = policy.get_observations()
                     timestamp = time.time() - start_time
                     recorded_observations.append({'timestamp': timestamp, 'observation': obs.tolist()})
 
                 if args.debug:
                     should_print = control_step_count <= 10 or control_step_count % 50 == 0
                     if should_print:
+                        obs = policy.get_observations()
                         pos = data.qpos[qpos_adr:qpos_adr + 3]
                         quat = data.qpos[qpos_adr + 3:qpos_adr + 7]
                         com_height = pos[2]
@@ -1889,7 +2035,7 @@ def main():
                         print(f"\n{'='*70}")
                         print(f"Step {control_step_count} DEBUG:")
                         print(f"{'='*70}")
-                        print(f"Active policy: {policy.current_policy}")
+                        print(f"Active policy: {policy.active_policy_name()}")
                         print(f"Base state:")
                         print(f"  Position: [{pos[0]:7.4f}, {pos[1]:7.4f}, {pos[2]:7.4f}]")
                         print(f"  CoM height: {com_height:7.4f}")
@@ -1914,6 +2060,7 @@ def main():
                         print(f"  Applied ctrl ({ctrl_kind}, last 5):  {data.ctrl[-5:]}")
 
                 for _ in range(decimation):
+                    policy.apply_substep_target()
                     if bam_ctrl is not None:
                         # BAM owns control/torque/friction: update() runs the
                         # firmware P-loop + DC-motor equation, writes the torque
@@ -1921,9 +2068,6 @@ def main():
                         # dofs so MuJoCo's solver applies it on this step.
                         bam_ctrl.update()
                     mujoco.mj_step(model, data)
-                if standup_task:
-                    # Sample IMU and body orientation at the updated control-frame state.
-                    mujoco.mj_forward(model, data)
 
                 if odom_compare is not None:
                     odom_compare.step(data)
@@ -1931,6 +2075,11 @@ def main():
                         odom_compare.print_status(data)
                 if odom_overlay is not None:
                     odom_overlay.draw(data, viewer.user_scn, odom_compare)
+                achieved = vel_history[-1][0] if vel_history else 0.0
+                try:
+                    viewer.set_texts(policy.overlay_texts(achieved))
+                except Exception:
+                    pass
                 viewer.sync()
 
                 elapsed = time.time() - step_start

@@ -1,0 +1,164 @@
+{
+  "models": {
+    "walk": {
+      "file": "OpenMD_v2_walk.onnx",
+      "task_id": "Mjlab-VelStand-Flat-Backlash-OpenMD-V2",
+      "sha256": "cbf00b8e79cddbfc7ed1f4c94d44e5a83963fb4d9e06b8feabe37e9763630801",
+      "joint_clip": true,
+      "obs_normalizer": true,
+      "action_feedback": "effective_action"
+    },
+    "sitstand": {
+      "file": "OpenMD_v2_sitstand.onnx",
+      "task_id": "Mjlab-SitStand-Flat-OpenMD-V2",
+      "sha256": "3df5540af495bbe200fcfb0622286b47b0e969ff869022ba6e426e3eb51b8da4",
+      "joint_clip": true,
+      "obs_normalizer": true,
+      "action_feedback": null
+    },
+    "ground_pick": {
+      "file": "OpenMD_v2_ground_pick.onnx",
+      "task_id": "Mjlab-GroundPick-Flat-OpenMD-V2",
+      "sha256": "5f90023ad652114725e9d4a962dda1c7053146d31ca448a85431576e145e49dd",
+      "joint_clip": true,
+      "obs_normalizer": true,
+      "action_feedback": null
+    },
+    "kick_left": {
+      "file": "OpenMD_v2_kick_left.onnx",
+      "task_id": "Mjlab-BallKick-Flat-Left-OpenMD-V2",
+      "sha256": "1dc3c4b7abd33fc07e60d06c70c2451faebe57c942f4b4c77646ff49d03ee124",
+      "joint_clip": true,
+      "obs_normalizer": false,
+      "action_feedback": null
+    },
+    "kick_right": {
+      "file": "OpenMD_v2_kick_right.onnx",
+      "task_id": "Mjlab-BallKick-Flat-Right-OpenMD-V2",
+      "sha256": "fe309af667dc2684fa1704fbf4a2483b7d16967758404de047fead13fa3eb588",
+      "joint_clip": true,
+      "obs_normalizer": true,
+      "action_feedback": null
+    },
+    "roulade": {
+      "file": "OpenMD_v2_roulade.onnx",
+      "task_id": null,
+      "sha256": "3c54f3b3111cbd1792b8b42943a8ff6aadbb88b2a8c61224cfc5a4a6c88a6240",
+      "joint_clip": false,
+      "obs_normalizer": true,
+      "action_feedback": null
+    },
+    "fast_run": {
+      "file": "OpenMD_v2_fast_run.onnx",
+      "task_id": "Mjlab-FastRun-Flat-OpenMD-V2",
+      "sha256": "f56d681b152bbe52fc3c2877ccca2147f3e1ce8e65ecd740cf238042255e58f9",
+      "joint_clip": true,
+      "obs_normalizer": true,
+      "action_feedback": "effective_action"
+    },
+    "walk_teacher": {
+      "file": "OpenMD_v2_walk_teacher.onnx",
+      "task_id": "Mjlab-Velocity-Flat-Backlash-OpenMD-V2",
+      "sha256": "cf2e383bf251504fee52116c710977d06d941e407e18cb2a8f3cf215c6f6ca79",
+      "joint_clip": false,
+      "obs_normalizer": true,
+      "action_feedback": null
+    },
+    "stand_teacher": {
+      "file": "OpenMD_v2_stand_teacher.onnx",
+      "task_id": "Mjlab-StandUp-Flat-OpenMD-V2",
+      "sha256": "45521787f1ee607cf20b9fd276c3e84489897130ea27e7dba0cea4ed044654e0",
+      "joint_clip": false,
+      "obs_normalizer": true,
+      "action_feedback": null
+    }
+  },
+  "policy_reference": {
+    "stand": "none",
+    "action_scale": 1.0,
+    "standing_action_scale": 1.0,
+    "head_lowpass": 0.5,
+    "legs_lowpass": 0.7,
+    "ground_pick_action_scale": 1.0,
+    "roulade_action_scale": 1.0,
+    "roulade_duration": 1.0,
+    "kick_duration": 0.5,
+    "home_deg": [
+      {
+        "index": 0,
+        "joint": "left_hip_yaw",
+        "deg": 0.0
+      },
+      {
+        "index": 1,
+        "joint": "left_hip_roll",
+        "deg": -5.0
+      },
+      {
+        "index": 2,
+        "joint": "left_hip_pitch",
+        "deg": -26.2
+      },
+      {
+        "index": 3,
+        "joint": "left_knee",
+        "deg": 0.0
+      },
+      {
+        "index": 4,
+        "joint": "left_ankle",
+        "deg": 26.0
+      },
+      {
+        "index": 5,
+        "joint": "neck_pitch",
+        "deg": 20.0
+      },
+      {
+        "index": 6,
+        "joint": "head_pitch",
+        "deg": 20.0
+      },
+      {
+        "index": 7,
+        "joint": "head_yaw",
+        "deg": 0.0
+      },
+      {
+        "index": 8,
+        "joint": "head_roll",
+        "deg": 0.0
+      },
+      {
+        "index": 9,
+        "joint": "mouth",
+        "deg": 0.0
+      },
+      {
+        "index": 10,
+        "joint": "right_hip_yaw",
+        "deg": 0.0
+      },
+      {
+        "index": 11,
+        "joint": "right_hip_roll",
+        "deg": 5.0
+      },
+      {
+        "index": 12,
+        "joint": "right_hip_pitch",
+        "deg": 26.2
+      },
+      {
+        "index": 13,
+        "joint": "right_knee",
+        "deg": 0.0
+      },
+      {
+        "index": 14,
+        "joint": "right_ankle",
+        "deg": -26.0
+      }
+    ]
+  }
+}

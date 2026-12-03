@@ -474,17 +474,24 @@ def make_microduck_roller_standup_env_cfg(play: bool = False) -> ManagerBasedRlE
     # besoin (le standup documente qu'un action_rate trop fort tuait cette
     # récupération). La douceur est portée ici par joint_torque_rate_l2.
     cfg.rewards["action_rate_l2"].weight = -0.6
+    # Same KissQy weights, later on the heavier V2 so the get-up stroke exists
+    # before smoothness tax. Cap stays -1.0 (roller's -2.0 froze back-lying recovery).
     cfg.curriculum["action_rate_weight"] = CurriculumTermCfg(
         func=microduck_mdp.reward_weight,
         params={
             "reward_name": "action_rate_l2",
             "weight_stages": [
-                {"step": 0,                       "weight": -0.4},
-                {"step": 250 * NUM_STEPS_PER_ENV, "weight": -0.8},
-                {"step": 500 * NUM_STEPS_PER_ENV, "weight": -1.0},
+                {"step": 0,                        "weight": -0.4},
+                {"step": 1500 * NUM_STEPS_PER_ENV, "weight": -0.8},
+                {"step": 3500 * NUM_STEPS_PER_ENV, "weight": -1.0},
             ],
         },
     )
+    if "randomize_mass_inertia" in cfg.events:
+        cfg.events["randomize_mass_inertia"].params["alpha_range"] = (
+            math.log(0.80) / 2.0,
+            math.log(1.05) / 2.0,
+        )
 
     # ── Poussées rampées ────────────────────────────────────────────────────
     # push_robot est hérité de l'env roller (±0.2 m/s, toutes les 3–6 s) mais

@@ -30,6 +30,7 @@ class MujocoController:
         factor converts motor current to supply current (the H-bridge acts as a buck stage); the
         sum is taken over the shared bus before clamping, so a regenerating joint offsets a
         driving one.
+    :param np.ndarray | None encoder_offset_qpos: optional output-side gear-play qpos addresses, one per actuator
     :param float | None vin_min: the minimum voltage, if not None the voltage will not go below this value
     """
 
@@ -41,8 +42,10 @@ class MujocoController:
         mujoco_data: mujoco.MjData,
         vin_drop_resistance: float | None = None,
         vin_min: float | None = None,
+        encoder_offset_qpos: np.ndarray | None = None,
     ):
         self.model = model
+        self.encoder_offset_qpos = encoder_offset_qpos
         self.actuator = np.atleast_1d(actuator)
         self.mujoco_model = mujoco_model
         self.mujoco_data = mujoco_data
@@ -54,13 +57,10 @@ class MujocoController:
         # Control signal computed by the last update(), and internal state of the
         # actuator control law. Both are kept per controller, since several
         # controllers may share the same Model (see Actuator.stateful and reset())
-        self.control = None
-        self.actuator_state = None
+        self.reset()
         self.dof_to_q_target = {}
         for i, name in enumerate(self.actuator):
             self.dof_to_q_target[name] = i
-
-        self.last_ts = mujoco_data.time
 
         # Actuator indexes (ctrl)
         self.act_indexes = [
@@ -92,7 +92,7 @@ class MujocoController:
         """
         self.actuator_state = None
         self.control = None
-        self.last_ts = self.mujoco_data.time
+        self.last_ts: float | None = None
 
     def get_q_target(self, name: str) -> float:
         """Return the current target position for a named actuator [rad].
@@ -143,14 +143,18 @@ class MujocoController:
 
         # Computing the control signal (when the actuator defines a max_current,
         # the firmware current limiter is applied here as a duty-cycle constraint)
-        dt = self.mujoco_data.time - self.last_ts
+        # The first command drives the upcoming physics step, before mj_step advances time.
+        dt = self.mujoco_model.opt.timestep if self.last_ts is None else self.mujoco_data.time - self.last_ts
         self.last_ts = self.mujoco_data.time
         # A stateful control law keeps its state on the actuator, which is shared
         # with any other controller using the same Model: swap in our own state
         # around the call.
         if act.stateful:
             act.set_state(self.actuator_state)
-        control = act.compute_control(self.q_target, q, dq, dt)
+        encoder_q = q
+        if self.encoder_offset_qpos is not None:
+            encoder_q = q + self.mujoco_data.qpos[self.encoder_offset_qpos]
+        control = act.compute_control(self.q_target, encoder_q, dq, dt)
         if act.stateful:
             self.actuator_state = act.get_state()
         # Kept for inspection: compute_control must not be called a second time
