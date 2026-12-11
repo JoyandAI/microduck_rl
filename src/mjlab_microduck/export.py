@@ -31,8 +31,6 @@ from mjlab.utils.torch import configure_torch_backends
 from mjlab.utils.wrappers import VideoRecorder
 from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
 
-from mjlab_microduck.robot.openmd_v2_constants import V2Family
-
 
 @dataclass(frozen=True)
 class ExportConfig:
@@ -285,14 +283,22 @@ def run_export(task_id: str, cfg: ExportConfig) -> ExportResult:
         motors = {getattr(act, "motor_name", None) for act in robot.articulation.actuators}
         if len(motors) == 1 and None not in motors:
             metadata["robot_servos"] = motors.pop()
-    family = getattr(robot.spec_fn, "__self__", None)
-    if isinstance(family, V2Family):
+    from mjlab_microduck.tasks.openmd_v2_env_cfg import TASKS
+
+    family = next((task.family for task in TASKS if task.task_id == task_id), None)
+    if family is not None:
+        from mjlab_microduck.robot.contact_signature import robot_contact_sha256
+
         xml = family.robot_xml.read_bytes()
         source = ET.fromstring(xml).find("./custom/text[@name='openmd_v2_urdf_sha256']")
         if source is None:
             raise ValueError(f"{family.robot_xml} lacks the source URDF hash")
-        metadata.update(mjcf_family=family.value, mjcf_sha256=sha256(xml).hexdigest(),
-                        urdf_sha256=source.attrib["data"])
+        metadata.update(
+            mjcf_family=family.value,
+            mjcf_sha256=sha256(xml).hexdigest(),
+            urdf_sha256=source.attrib["data"],
+            export_robot_contact_sha256=robot_contact_sha256(env.unwrapped.sim.mj_model, prefix="robot/"),
+        )
     attach_metadata_to_onnx(onnx_path, metadata)
 
     print(f"Written {onnx_path}")

@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 from mjlab.tasks.registry import load_env_cfg
+from mjlab_microduck.robot.contact_signature import robot_contact_sha256
 from mjlab_microduck.standup_replay import NativeStandup
 
 from compare_v2_standup_replay import geoms_on_assembly, outcome
@@ -152,6 +153,7 @@ def main():
     evaluation = Evaluator(actor)
     result = evaluation.ground_pick(Actor(args.walk, WALK)) if args.walk else evaluation.recovery()
     result.update(task=actor.task, sha256=actor.sha256, scene=str(evaluation.sim.scene_path),
+                  robot_contact_sha256=robot_contact_sha256(evaluation.sim.model),
                   action_scale=evaluation.sim.action_scale, dt=evaluation.dt)
     args.out.parent.mkdir(exist_ok=True, parents=True)
     args.out.write_text(json.dumps(result, indent=2, allow_nan=False), encoding="utf-8")

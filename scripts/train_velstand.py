@@ -11,6 +11,7 @@ import shutil
 import torch
 from mjlab.scripts.train import TrainConfig, run_train
 
+from mjlab_microduck.robot.contact_signature import robot_contact_sha256
 from mjlab_microduck.robot.openmd_v2_constants import V2Family
 from mjlab_microduck.tasks.velstand_contact_recovery import configure_contact_recovery
 
@@ -36,8 +37,12 @@ def configure_stage(stage, walk, stand, demos):
                  "mjcf_sha256": V2Family.ALL_BACKLASH.robot_xml}
         for key, path in files.items():
             with path.open("rb") as stream:
-                if hashlib.file_digest(stream, "sha256").hexdigest() != metadata[key]:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != metadata.get(key):
                     raise ValueError(f"Demonstration mismatch ({key}): {path}")
+        student_model = cfg.env.scene.entities["robot"].build().spec.compile()
+        if metadata.get("robot_contact_sha256") != robot_contact_sha256(student_model):
+            raise ValueError("Demonstration mismatch (robot_contact_sha256). "
+                             "Regenerate the demonstrations with scripts/build_v2_supine_demos.py.")
         bc.update(supine_demo_path=str(demos), supine_demo_sha256=metadata["sha256"],
                   supine_demo_fraction=0.20)
     return cfg

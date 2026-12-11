@@ -11,6 +11,27 @@ import pytest
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 
 
+def test_audit_rejects_a_recovery_scene_without_task_contacts():
+    from scripts.check_openmd_v2_training import audit_task
+
+    task = "Mjlab-StandUp-Flat-OpenMD-V2"
+    cfg = load_env_cfg(task)
+    shared_xml = load_env_cfg("Mjlab-SitStand-Flat-OpenMD-V2")
+    cfg.scene.entities["robot"] = shared_xml.scene.entities["robot"]
+    with pytest.raises(ValueError, match="missing head-foot"):
+        audit_task(task, cfg)
+
+
+def test_audit_and_native_replay_report_the_same_velstand_contact_rules():
+    from mjlab_microduck.robot.contact_signature import robot_contact_sha256
+    from mjlab_microduck.standup_replay import NativeStandup
+    from scripts.check_openmd_v2_training import audit_task
+
+    task = "Mjlab-VelStand-Flat-Backlash-OpenMD-V2"
+    result = audit_task(task, load_env_cfg(task))
+    assert result["robot_contact_sha256"] == robot_contact_sha256(NativeStandup(task).model)
+
+
 @cache
 def compiled(spec_fn):
     return spec_fn().compile()

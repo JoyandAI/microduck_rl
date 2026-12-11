@@ -30,7 +30,9 @@ import onnxruntime as ort
 from mjlab_microduck.hd1910 import BAM_PARAMETERS
 from mjlab_microduck.robot.ground_contact_pose import floor_contacts, ground_contact_pose
 from mjlab_microduck.robot.openmd_v2_constants import V2Family, model_data
-from mjlab_microduck.sim.replay_scene import replay_scene, replay_spec, backlash_encoder_addresses
+from mjlab_microduck.sim.replay_scene import (
+    backlash_encoder_addresses, recovery_task_from_policies, replay_scene, replay_spec,
+)
 from mjlab_microduck.tasks.symmetry import mirror_actions, mirror_actor_obs
 
 DEFAULT_POSE = np.asarray(model_data(V2Family.WALK).stand.ctrl)
@@ -1565,11 +1567,17 @@ def main():
     needs_body = bool(kick_sides or args.sit or args.sitstand or args.standing or args.roulade or args.ground_pick)
     if args.scene and args.task:
         parser.error("Choose --task for its training scene or --scene for a custom scene")
+    if not (args.task or args.scene):
+        args.task = recovery_task_from_policies(
+            args.walking, args.walking_b, args.walking_c, standing=args.standing,
+            roulade=args.roulade, rollers=args.roller)
+        if args.task:
+            print(f"Using the policy slots' collision scene: {args.task}")
     xml_path = Path(args.scene) if args.scene else replay_scene(args.task, args.roller, needs_body)
     if args.task and "BallKick" in args.task and not kick_sides:
         kick_sides = ["left" if "-Left-" in args.task else "right"]
     print(f"Loading MuJoCo model from: {xml_path}")
-    scene, kick_placements = replay_spec(xml_path, kick_sides)
+    scene, kick_placements = replay_spec(xml_path, kick_sides, task_id=args.task)
     args.roller = any(j.name.startswith("passive_") and "wheel" in j.name for j in scene.joints)
     bam_ctrl = None
     if not args.no_bam:

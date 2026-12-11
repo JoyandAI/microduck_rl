@@ -1,6 +1,7 @@
 """Ground-tangent V2 initial states shared by training resets and native replay."""
 
 from dataclasses import replace
+from functools import partial
 
 import mujoco
 import numpy as np
@@ -11,7 +12,7 @@ POSES = ("stand", "prone", "supine", "side", "opposite_side")
 
 def compile_replay_scene(cfg, scene_path):
     robot = cfg.scene.entities["robot"]
-    scene = replace(robot, spec_fn=lambda: mujoco.MjSpec.from_file(str(scene_path)))
+    scene = replace(robot, spec_fn=partial(robot.spec_fn, scene_path))
     model = scene.build().spec.compile()
     cfg.sim.mujoco.apply(model)
     return model
