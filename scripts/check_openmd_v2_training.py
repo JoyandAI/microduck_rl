@@ -1,4 +1,4 @@
-"""Compile the registered V2 train/play scenes on CPU and probe their HOME contacts."""
+"""Compile V2 train/play scenes on CPU and check task contacts and HOME support."""
 
 from __future__ import annotations
 
@@ -36,14 +36,6 @@ def verify_registration(registered: Iterable[str]) -> None:
     missing = (CORE_TASKS | {task.task_id for task in TASKS}).difference(registered)
     if missing:
         raise ValueError(f"Missing V2 task registrations: {sorted(missing)}")
-
-
-def _family(task: str) -> str:
-    from mjlab_microduck.tasks.openmd_v2_env_cfg import TASKS
-    for recipe in TASKS:
-        if recipe.task_id == task:
-            return recipe.family.value
-    raise ValueError(f"Expected a registered V2 task, got {task}")
 
 
 def _probe_home(model: mujoco.MjModel, support: set[str], family: str) -> dict:
@@ -94,7 +86,14 @@ def _probe_home(model: mujoco.MjModel, support: set[str], family: str) -> dict:
 
 
 def audit_task(task: str, cfg: ManagerBasedRlEnvCfg) -> dict:
-    family = _family(task)
+    from mjlab_microduck.robot.contact_signature import robot_contact_sha256
+    from mjlab_microduck.robot.toe_contact import HEAD, head_foot_pairs
+    from mjlab_microduck.tasks.openmd_v2_env_cfg import TASKS
+
+    recipe = next((t for t in TASKS if t.task_id == task), None)
+    if recipe is None:
+        raise ValueError(f"Expected a registered V2 task, got {task}")
+    family = recipe.family.value
     roller = family.startswith("roller")
     backlash = family.endswith("_backlash")
     support = WHEELS if roller else SOLES
@@ -139,6 +138,17 @@ def audit_task(task: str, cfg: ManagerBasedRlEnvCfg) -> dict:
     scene_cfg.num_envs = 1
     scene = Scene(scene_cfg, device="cpu")
     model = scene.compile()
+    expected = set(head_foot_pairs(recipe.head_foot_geoms))
+    foot_geoms = {name for t in TASKS for name in t.head_foot_geoms}
+    actual = []
+    for a, b in zip(model.pair_geom1, model.pair_geom2, strict=True):
+        names = [model.geom(int(i)).name.removeprefix("robot/") for i in (a, b)]
+        actual.extend((foot, head) for foot, head in (names, names[::-1])
+                      if foot in foot_geoms and head in HEAD)
+    missing, extra = expected - set(actual), set(actual) - expected
+    if missing or extra or len(actual) != len(set(actual)):
+        raise ValueError(f"{task}: missing head-foot pairs={sorted(missing)}, "
+                         f"unexpected={sorted(extra)}, duplicates={len(actual) - len(set(actual))}")
     active = {
         model.geom(i).name.removeprefix("robot/") for i in range(model.ngeom)
         if model.geom(i).name.startswith("robot/") and (model.geom_contype[i] or model.geom_conaffinity[i])
@@ -190,6 +200,8 @@ def audit_task(task: str, cfg: ManagerBasedRlEnvCfg) -> dict:
         "mjcf_sha256": hashlib.sha256(raw_xml.read_bytes()).hexdigest(),
         "actuator_count": len(actuated), "nq_robot": 7 + len(robot_joints),
         "active_geom_count": len(active), "lost_on_entity_build": lost,
+        "head_foot_pair_count": len(actual),
+        "robot_contact_sha256": robot_contact_sha256(model, prefix="robot/"),
         **_probe_home(model, support, family),
     }
 

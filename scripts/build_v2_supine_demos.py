@@ -24,6 +24,7 @@ def build(stand_pt, output):
     from mjlab_microduck.tasks.distill import fallen_mask_from_obs
     from mjlab_microduck.tasks.velstand_contact_recovery import CONTACT_ROLL_DEG
     from mjlab_microduck.export import ExportConfig, run_export
+    from mjlab_microduck.robot.contact_signature import robot_contact_sha256
     from evaluate_v2_behavior import Actor, Evaluator, VELSTAND
 
     if output.suffix != ".npz":
@@ -43,6 +44,7 @@ def build(stand_pt, output):
     bc = load_rl_cfg(VELSTAND).algorithm.bc_cfg
     angles = (0, *sorted(angle for angle in CONTACT_ROLL_DEG if angle))
     report = dict(teacher_onnx_sha256=actor.sha256, teacher_pt_sha256=pt_sha, mjcf_sha256=xml_sha,
+                  robot_contact_sha256=robot_contact_sha256(sim.model),
                   source_task=actor.task, student_task=VELSTAND, angle_deg=list(angles), dt=env.dt,
                   gate_tilt_deg=bc["gate_tilt_deg"], action_scale=sim.action_scale, trials={})
     observations, labels = [], []

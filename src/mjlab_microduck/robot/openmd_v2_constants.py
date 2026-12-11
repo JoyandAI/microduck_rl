@@ -40,8 +40,20 @@ class V2Family(str, Enum):
     def robot_xml(self) -> Path:
         return ASSET_DIR / f"robot_{self.value}.xml"
 
-    def load_spec(self) -> mujoco.MjSpec:
-        return mujoco.MjSpec.from_file(str(self.robot_xml))
+    def load_spec(self, scene_path: Path | None = None, *, head_foot_geoms: tuple[str, ...] = (),
+                  head_trunk_contacts: bool = False) -> mujoco.MjSpec:
+        from mjlab_microduck.robot.toe_contact import add_toe_contacts
+
+        spec = mujoco.MjSpec.from_file(str(scene_path if scene_path is not None else self.robot_xml))
+        add_toe_contacts(spec, head_foot_geoms)
+        if head_trunk_contacts:
+            from mjlab_microduck.robot.openmd_v2.build_models import STAND_HEAD_SHELLS, STAND_TRUNK_SHELLS
+
+            for name in STAND_HEAD_SHELLS:
+                spec.geom(name).contype |= 2
+            for name in STAND_TRUNK_SHELLS:
+                spec.geom(name).conaffinity |= 2
+        return spec
 
 
 @dataclass(frozen=True)

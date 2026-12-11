@@ -6,6 +6,43 @@ import mujoco
 from mjlab_microduck.robot.openmd_v2_constants import ASSET_DIR, V2Family
 
 
+def recovery_task_from_policies(*walking: str | Path | None, standing: str | Path | None = None,
+                               roulade: str | Path | None = None, rollers: bool = False) -> str | None:
+    """Match exported task IDs, using explicit skill slots for untagged recovery policies."""
+    import onnx
+    from mjlab_microduck.tasks.openmd_v2_env_cfg import TASKS
+
+    tasks = {task.task_id: task for task in TASKS}
+    selected = []
+    foot_types = {True} if rollers else set()
+    untagged = set()
+    slots = [("walk", path) for path in walking]
+    slots.extend([("stand", standing), ("roulade", roulade)])
+    for slot, path in slots:
+        if not path:
+            continue
+        actor = onnx.load(str(path), load_external_data=False)
+        task_id = next((item.value for item in actor.metadata_props if item.key == "task_id"), None)
+        task = tasks.get(task_id)
+        if task is None:
+            untagged.add(slot)
+        else:
+            foot_types.add(task.family.rollers)
+            if task.has_head_foot_contacts:
+                selected.append(task_id)
+    if roulade:
+        foot_types.add(False)
+    if len(foot_types) > 1:
+        raise ValueError("Policy slots mix flat feet and rollers; select matching policies and an explicit --task.")
+    if selected:
+        return selected[0]
+    if "roulade" in untagged:
+        return "Mjlab-Roulade-Flat-OpenMD-V2"
+    if "stand" in untagged:
+        return "Mjlab-RollerStandUp-Flat-OpenMD-V2" if any(foot_types) else "Mjlab-StandUp-Flat-OpenMD-V2"
+    return None
+
+
 def replay_scene(task_id: str | None, rollers: bool, body_contacts: bool) -> Path:
     if task_id:
         from mjlab_microduck.tasks.openmd_v2_env_cfg import TASKS
@@ -27,14 +64,18 @@ def replay_scene(task_id: str | None, rollers: bool, body_contacts: bool) -> Pat
     return ASSET_DIR / f"scene_{family.value}.xml"
 
 
-def replay_spec(scene: Path, kick_sides):
-    """Attach the training ball once and retain the per-foot, V2-specific spawn offsets."""
-    spec = mujoco.MjSpec.from_file(str(scene))
-    placements = {}
-    if kick_sides:
+def replay_spec(scene: Path, kick_sides, *, task_id: str | None = None):
+    """Use the selected task's geometry and attach its training ball when requested."""
+    if task_id or kick_sides:
         from mjlab.tasks.registry import load_env_cfg
         import mjlab_microduck.tasks  # Registers project tasks with mjlab.
 
+    if task_id:
+        spec = load_env_cfg(task_id, play=True).scene.entities["robot"].spec_fn(scene)
+    else:
+        spec = mujoco.MjSpec.from_file(str(scene))
+    placements = {}
+    if kick_sides:
         if any("wheel" in joint.name for joint in spec.joints):
             raise ValueError("The V2 kick policies require the flat-foot robot.")
         for side in kick_sides:

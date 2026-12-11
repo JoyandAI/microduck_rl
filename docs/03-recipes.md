@@ -4,7 +4,7 @@
 
 ## 01　先选任务、场景和训练起点
 
-任务 ID 的写法是 `Mjlab-任务简名-OpenMD-V2`。训练、PT 回放、导出时使用同一个 ID。下表的轮数按 PPO 更新计，供 4096 个并行环境参考。独立 MuJoCo 回放用任务对应的 `scene_*.xml`。
+任务 ID 的写法是 `Mjlab-任务简名-OpenMD-V2`。训练、PT 回放、导出时使用同一个 ID。下表的轮数按 PPO 更新计，供 4096 个并行环境参考。独立 MuJoCo 回放同样传入 `--task`，由任务装配场景 XML 和该动作需要的接触对。
 
 | 目标 | 任务简名 | XML 族 | 参考轮数 |
 |---|---|---|---:|
@@ -19,6 +19,28 @@
 **日常走停和跌倒恢复只需一份 VelStand。** 在 `walk` 槽加载 `OpenMD_v2_walk.onnx`，设置 `stand = "none"`。松杆站立、倒地起身和继续走都由同一份策略完成。两位教师的 PT 用于训练，教师 ONNX 供单项回放和评估。坐站单独使用 SitStand。[推理权重](../policies/)
 
 **按接触部位选 XML。** Walk 要测足底支撑与齿隙。倒地后头壳、下颌和机身都会触地，VelStand 同时需要全身碰撞和齿隙。`stand` 也包含外壳碰撞。踢球时训练环境还会放置球体。单独打开机器人 XML 只能检查机身几何。[任务与场景映射](../src/mjlab_microduck/tasks/openmd_v2_env_cfg.py) · [MJCF 生成器](../src/mjlab_microduck/robot/openmd_v2/build_models.py)
+
+## 开训前验证地面支撑与头脚自碰撞
+
+倒地收腿时，脚板可能先于脚底软垫顶住下颌。轮滑起身时，刀架也可能先于轮胎碰到头壳。只看机器人是否穿过地板，无法判断这些部位是否真的会互相挡住。
+
+| 动作 | 训练与回放需要验证的接触 |
+|---|---|
+| 平足 StandUp、VelStand、前翻滚（含 QuietHead） | 左右脚各自的软垫和硬脚板 × 5 个头部表面，共 20 对。直立时由两块软垫接地；收腿时硬脚板也能推开头部。 |
+| 轮滑起身 | 4 个轮子和左右各一个刀架 × 5 个头部表面，共 30 对。返回站姿时确认四轮接地。 |
+| 走路、踢球等 | 依据该任务的脚型和动作检查足底、球或其他目标物。新增动作若会把脚带到头边，再在该动作下验证头脚接触。 |
+
+在工程根目录执行以下命令，将 `task` 换成目标任务的完整 ID。两种模式的 `head_foot_pair_count` 应与上表相符，`lost_on_entity_build` 应为空。前者统计求解器已配置的头脚接触对，后者核对装配时是否丢了几何体。两条结果的 `robot_contact_sha256` 也应一致。下方的测试再用左右收腿姿态读取实际接触力。
+
+```bash
+source .venv/bin/activate
+uv pip install --python .venv/bin/python pytest
+task=Mjlab-StandUp-Flat-OpenMD-V2
+python scripts/check_openmd_v2_training.py --task "$task" --mode both
+python -m pytest -q tests/test_v2_recovery_contact_models.py
+```
+
+**怎样判断起身成功。** 用同一初态比较训练场景、PT 回放与独立 MuJoCo。先看脚收向头部时哪两个表面接触、是否有法向力。随后单独看双脚对地承重和头壳对地卸载；脚顶着下颌产生的内力不能计为地面支撑。改变碰撞网格后重做这两项检查。[任务配置](../src/mjlab_microduck/tasks/openmd_v2_env_cfg.py) · [接触对定义](../src/mjlab_microduck/robot/toe_contact.py)
 
 ## 02　读出当前配方，再改一个奖励
 
@@ -105,7 +127,7 @@ train "$task" --gpu-ids '[0]' --env.scene.num-envs 4096 \
 
 ## 05　用两份自训 PT 训练学生
 
-在同一个 Bash 终端分段运行。输入两位教师的 PT 路径。先检查起身教师能否在 VelStand 场景中从九种仰卧姿态恢复，并生成示范。若有姿态失败，先回放该姿态、调整教师，再生成示范。[示范生成器](../scripts/build_v2_supine_demos.py) · [三阶段入口](../scripts/train_velstand.py)
+在同一个 Bash 终端分段运行。输入两位教师的 PT 路径。先检查起身教师能否在 VelStand 场景中从九种仰卧姿态恢复，并生成示范。示范生成器会把机器人实际接触配置的指纹写入同名 JSON。换教师或改变接触配置后，重新采集九种姿态，再进入示范训练阶段。[示范生成器](../scripts/build_v2_supine_demos.py) · [三阶段入口](../scripts/train_velstand.py)
 
 ```bash
 set -euo pipefail
@@ -153,12 +175,12 @@ for key in ("stable_poses", "walk_release_push_walk"):
 PY
 ```
 
-| 测试 | 在结果中看什么 | 发布模型的 CPU 回放参考 |
-|---|---|---|
-| 仰卧和俯卧各测 0、±1、±5、±10、±20° 滚转 | 每组运行 6 秒，查 `poses` 中各姿态的 `stable_at_end` | 仰卧 9/9，俯卧 9/9 |
-| 前进 → 松杆 → 推倒 → 再前进 | 分别看推前、松杆和推后实际速度，以及恢复时的支撑 | 指令 0.20 m/s，实速约 0.133、0、0.134 m/s。推后最大倾角约 108°，恢复后可续走。 |
+| 测试 | 怎样读结果 |
+|---|---|
+| 仰卧和俯卧各测 0、±1、±5、±10、±20° 滚转 | 每组运行 6 秒。按 `poses` 中每个姿态的 `stable_at_end` 分别统计仰卧和俯卧成功数。 |
+| 前进 → 松杆 → 推倒 → 再前进 | 对比推前与恢复后的实速；检查松杆阶段是否停稳、推倒后能否重新承重。 |
 
-**站稳判据。** 最后连续 0.5 秒内，基座距站姿高度不超过 15 mm，倾角 ≤15°，足底合力 >1 N，头壳与下颌合力 ≤0.5 N。上表推前与推后步速接近，均低于指令。评估新模型时，把恢复能力和速度跟踪分开记录。[判据实现](../scripts/compare_v2_standup_replay.py)
+**站稳判据。** 最后连续 0.5 秒内，基座距站姿高度不超过 15 mm，倾角 ≤15°，双足对地合力 >1 N，头部对地合力 ≤0.5 N。恢复能力和速度跟踪分别记录。[判据实现](../scripts/compare_v2_standup_replay.py)
 
 **拾取交接测试。** 定量脚本使用 Walk 教师接回。查看结果中 `cycles` 两个结束相位，再在图形回放中换用 VelStand 学生观察交接。
 
@@ -189,7 +211,7 @@ python -m pytest -q tests/test_v2_contact_recovery.py \
 
 **策略导出后再测一次。** 取一帧有速度指令、身体倾斜和关节偏差的 61 维输入，同时送入 PT 和原始 ONNX。比较 14 路输出，再核对限幅版的目标角。保留各自哈希。板端倍率、滤波、HOME、舵机顺序都要和选定策略对应。记录最小关节余量、贴近边界的持续时间和动作结束后的姿态。
 
-**更新教师示范时。** 第 05 节生成的 NPZ 保存 61 维观测与 14 维动作。旁边同名 JSON 记录示范、起身教师和 XML 指纹。变更起身教师或场景后，需要重新采样示范。运行[阶段配置测试](../tests/test_velstand_stages.py)检查教师选择、重置比例和指纹校验。
+**更新教师示范时。** 第 05 节生成的 NPZ 保存 61 维观测与 14 维动作。同名 JSON 记录示范、起身教师、XML 和机器人接触配置的指纹。变更起身教师或场景后，需要重新采样示范。运行[阶段配置测试](../tests/test_velstand_stages.py)检查教师选择、重置比例和指纹校验。
 
 ## 附录　FastRun 前向快跑
 

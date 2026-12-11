@@ -11,6 +11,7 @@ from mjlab.rl import RslRlOnPolicyRunnerCfg
 from mjlab.tasks.registry import register_mjlab_task
 
 from mjlab_microduck.robot.openmd_v2_constants import V2Family, V2Model, model_data, robot_cfg
+from mjlab_microduck.robot.toe_contact import FEET, PLATES, ROLLER_FEET
 from mjlab_microduck.tasks import openmd_env_cfg as flat
 from mjlab_microduck.tasks.openmd_v2_dance import make_dance_env_cfg
 from mjlab_microduck.tasks.openmd_v2_fast_run import make_fast_run_env_cfg
@@ -83,15 +84,23 @@ class Task:
     family: V2Family
     recipe: Callable[[bool], ManagerBasedRlEnvCfg]
     ppo: RslRlOnPolicyRunnerCfg
+    head_foot_geoms: tuple[str, ...] = ()
+    head_trunk_contacts: bool = False
 
     @property
     def task_id(self) -> str:
         return f"Mjlab-{self.name}-OpenMD-V2"
 
+    @property
+    def has_head_foot_contacts(self) -> bool:
+        return bool(self.head_foot_geoms)
+
     def env_cfg(self, play: bool) -> ManagerBasedRlEnvCfg:
         cfg = deepcopy(self.recipe(play))
         data = model_data(self.family)
         robot = robot_cfg(self.family)
+        robot.spec_fn = partial(self.family.load_spec, head_foot_geoms=self.head_foot_geoms,
+                                head_trunk_contacts=self.head_trunk_contacts)
         if self.family.backlash:
             cfg = make_backlash_variant(cfg, robot)
         else:
@@ -156,14 +165,19 @@ TASKS = (
     Task("Velocity-Flat", V2Family.WALK, flat.make_openmd_velocity_env_cfg, flat.OpenMDWalkRlCfg),
     Task("Velocity-Flat-Backlash", V2Family.WALK_BACKLASH, flat.make_openmd_velocity_env_cfg, flat.OpenMDWalkRlCfg),
     Task("FastRun-Flat", V2Family.ALL_BACKLASH, make_fast_run_env_cfg, replace(flat.OpenMDWalkRlCfg, max_iterations=8000)),
-    Task("StandUp-Flat", V2Family.STAND, flat.make_openmd_standup_env_cfg, flat.OpenMDStandRlCfg),
-    Task("StandUp-Flat-Cold", V2Family.STAND, flat.make_openmd_standup_env_cfg, flat.OpenMDStandRlCfg),
+    Task("StandUp-Flat", V2Family.STAND, flat.make_openmd_standup_env_cfg, flat.OpenMDStandRlCfg,
+         head_foot_geoms=FEET + PLATES),
+    Task("StandUp-Flat-Cold", V2Family.STAND, flat.make_openmd_standup_env_cfg, flat.OpenMDStandRlCfg,
+         head_foot_geoms=FEET + PLATES),
     Task("SitStand-Flat", V2Family.STAND, flat.make_openmd_sitstand_env_cfg, flat.OpenMDSitStandRlCfg),
-    Task("VelStand-Flat", V2Family.ALL, flat.make_openmd_velstand_env_cfg, flat.OpenMDVelStandRlCfg),
-    Task("VelStand-Flat-Backlash", V2Family.ALL_BACKLASH, flat.make_openmd_velstand_env_cfg, flat.OpenMDVelStandRlCfg),
-    Task("Roulade-Flat", V2Family.STAND, flat.make_openmd_roulade_env_cfg, flat.OpenMDRouladeRlCfg),
+    Task("VelStand-Flat", V2Family.ALL, flat.make_openmd_velstand_env_cfg, flat.OpenMDVelStandRlCfg,
+         head_foot_geoms=FEET + PLATES, head_trunk_contacts=True),
+    Task("VelStand-Flat-Backlash", V2Family.ALL_BACKLASH, flat.make_openmd_velstand_env_cfg, flat.OpenMDVelStandRlCfg,
+         head_foot_geoms=FEET + PLATES, head_trunk_contacts=True),
+    Task("Roulade-Flat", V2Family.STAND, flat.make_openmd_roulade_env_cfg, flat.OpenMDRouladeRlCfg,
+         head_foot_geoms=FEET + PLATES),
     Task("Roulade-QuietHead-Flat", V2Family.STAND, make_quiet_roulade_env_cfg,
-         replace(flat.OpenMDRouladeRlCfg, max_iterations=10000)),
+         replace(flat.OpenMDRouladeRlCfg, max_iterations=10000), head_foot_geoms=FEET + PLATES),
     Task("GroundPick-Flat", V2Family.STAND, flat.make_openmd_ground_pick_env_cfg, flat.OpenMDGroundPickRlCfg),
     Task("Dance-Flat", V2Family.STAND, make_dance_env_cfg, replace(flat.OpenMDGroundPickRlCfg, max_iterations=10000)),
     Task("BallKick-Flat-Right", V2Family.STAND, partial(flat.make_openmd_ball_kick_env_cfg, kick_foot="right"), flat.OpenMDBallKickRlCfg),
@@ -173,7 +187,8 @@ TASKS = (
     Task("Velocity-Swizzle-Rollers", V2Family.ROLLER, make_microduck_velocity_swizzle_env_cfg, MicroduckSwizzleRlCfg),
     Task("RollerCrouch-Flat", V2Family.ROLLER, roller_crouch, MicroduckRollerCrouchRlCfg),
     Task("RollerSpin-Flat", V2Family.ROLLER, roller_spin, MicroduckSpinRlCfg),
-    Task("RollerStandUp-Flat", V2Family.ROLLER_STAND, roller_standup, MicroduckRollerStandUpRlCfg),
+    Task("RollerStandUp-Flat", V2Family.ROLLER_STAND, roller_standup, MicroduckRollerStandUpRlCfg,
+         head_foot_geoms=ROLLER_FEET),
 )
 
 

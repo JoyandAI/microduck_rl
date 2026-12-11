@@ -218,7 +218,7 @@ def main():
     from mjlab.tasks.registry import load_env_cfg
     import mjlab_microduck.tasks  # noqa: F401
     from mjlab_microduck.standup_replay import NativeStandup
-    native = mujoco.MjSpec.from_file(str(SCENE))
+    native = load_env_cfg(TASK, play=True).scene.entities["robot"].spec_fn(SCENE)
     specs = {"cpu_scene": (native, None)}
     for mode in ("train", "play"):
         cfg = load_env_cfg(TASK, play=mode == "play")
