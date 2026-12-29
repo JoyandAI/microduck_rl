@@ -1,0 +1,63 @@
+{
+  "hardware_revision": "OpenMD_V1",
+  "urdf": "urdf/openmicroduck_relative_path.urdf",
+  "ros_urdf": "urdf/openmicroduck.urdf",
+  "policy_joints": [
+    {
+      "name": "left_hip_yaw",
+      "urdf_joint": "hip_yaw_left_joint"
+    },
+    {
+      "name": "left_hip_roll",
+      "urdf_joint": "hip_left_joint"
+    },
+    {
+      "name": "left_hip_pitch",
+      "urdf_joint": "upper_leg_left_joint"
+    },
+    {
+      "name": "left_knee",
+      "urdf_joint": "leg_left_link_joint"
+    },
+    {
+      "name": "left_ankle",
+      "urdf_joint": "foot_left_joint"
+    },
+    {
+      "name": "neck_pitch",
+      "urdf_joint": "neck_link_joint"
+    },
+    {
+      "name": "head_pitch",
+      "urdf_joint": "head_pitch_link_joint"
+    },
+    {
+      "name": "head_yaw",
+      "urdf_joint": "head_yaw_link_joint"
+    },
+    {
+      "name": "head_roll",
+      "urdf_joint": "head_roll_link_joint"
+    },
+    {
+      "name": "right_hip_yaw",
+      "urdf_joint": "hip_yaw_right_joint"
+    },
+    {
+      "name": "right_hip_roll",
+      "urdf_joint": "hip_right_link_joint"
+    },
+    {
+      "name": "right_hip_pitch",
+      "urdf_joint": "upper_leg_right_joint"
+    },
+    {
+      "name": "right_knee",
+      "urdf_joint": "leg_right_joint"
+    },
+    {
+      "name": "right_ankle",
+      "urdf_joint": "foot_right_joint"
+    }
+  ]
+}
