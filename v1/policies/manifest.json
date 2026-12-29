@@ -1,0 +1,155 @@
+{
+  "models": {
+    "walk": {
+      "file": "OpenMD_walk.onnx",
+      "task_id": "Mjlab-Velocity-Flat-Backlash-OpenMD",
+      "sha256": "24267be20b81ecfea545512d1832f4c9a49d416dc35fde2314c8505760e99402",
+      "joint_clip": false,
+      "obs_normalizer": true,
+      "action_feedback": null
+    },
+    "stand": {
+      "file": "OpenMD_stand.onnx",
+      "task_id": null,
+      "task_family": "VelStand",
+      "sha256": "783951c98a745a80994abad3dc18681916648c7012a51dc0fe34732edc3d48c4",
+      "joint_clip": false,
+      "obs_normalizer": true,
+      "action_feedback": null
+    },
+    "sitstand": {
+      "file": "OpenMD_sitstand.onnx",
+      "task_id": null,
+      "task_family": "SitStand",
+      "sha256": "7356e318a7ee42ed3076b092128f340f75f15e44b5828a15a7c3c21035013ca5",
+      "joint_clip": false,
+      "obs_normalizer": true,
+      "action_feedback": null
+    },
+    "ground_pick": {
+      "file": "OpenMD_ground_pick.onnx",
+      "task_id": null,
+      "task_family": "GroundPick",
+      "sha256": "c3eff49abe24183292e575b2626b77fa5d3948a1280fd63bd1bc4bb7bc5a6a3b",
+      "joint_clip": false,
+      "obs_normalizer": true,
+      "action_feedback": null,
+      "baked_ankle_gain": 0.37
+    },
+    "kick_right": {
+      "file": "OpenMD_kick_right.onnx",
+      "task_id": "Mjlab-BallKick-Flat-OpenMD-Right",
+      "sha256": "31ce29f29a76ebb933646406a5e6e5a55b151d518e9a50c635339467fd68f5f2",
+      "joint_clip": false,
+      "obs_normalizer": true,
+      "action_feedback": null
+    },
+    "roulade": {
+      "file": "OpenMD_roulade.onnx",
+      "task_id": "Mjlab-Roulade-Flat-OpenMD",
+      "sha256": "3c54f3b3111cbd1792b8b42943a8ff6aadbb88b2a8c61224cfc5a4a6c88a6240",
+      "joint_clip": false,
+      "obs_normalizer": true,
+      "action_feedback": null
+    }
+  },
+  "policy_reference": {
+    "stand": "OpenMD_stand.onnx",
+    "kick_left": "none",
+    "stand_on_zero_command": true,
+    "action_scale": 0.7,
+    "standing_action_scale": 1.0,
+    "head_lowpass": 0.5,
+    "legs_lowpass": 0.7,
+    "ground_pick_action_scale": 1.0,
+    "roulade_action_scale": 1.0,
+    "roulade_duration": 1.0,
+    "kick_duration": 0.5,
+    "gain": 6,
+    "standing_gain_ratio": 1.0,
+    "voltage_adapt": false,
+    "limp_fall": false,
+    "home_deg": [
+      {
+        "index": 0,
+        "joint": "left_hip_yaw",
+        "deg": 0.0
+      },
+      {
+        "index": 1,
+        "joint": "left_hip_roll",
+        "deg": -5.0
+      },
+      {
+        "index": 2,
+        "joint": "left_hip_pitch",
+        "deg": -26.2
+      },
+      {
+        "index": 3,
+        "joint": "left_knee",
+        "deg": 0.0
+      },
+      {
+        "index": 4,
+        "joint": "left_ankle",
+        "deg": 26.0
+      },
+      {
+        "index": 5,
+        "joint": "neck_pitch",
+        "deg": 20.0
+      },
+      {
+        "index": 6,
+        "joint": "head_pitch",
+        "deg": 20.0
+      },
+      {
+        "index": 7,
+        "joint": "head_yaw",
+        "deg": 0.0
+      },
+      {
+        "index": 8,
+        "joint": "head_roll",
+        "deg": 0.0
+      },
+      {
+        "index": 9,
+        "joint": "mouth",
+        "deg": 0.0
+      },
+      {
+        "index": 10,
+        "joint": "right_hip_yaw",
+        "deg": 0.0
+      },
+      {
+        "index": 11,
+        "joint": "right_hip_roll",
+        "deg": 5.0
+      },
+      {
+        "index": 12,
+        "joint": "right_hip_pitch",
+        "deg": 26.2
+      },
+      {
+        "index": 13,
+        "joint": "right_knee",
+        "deg": 0.0
+      },
+      {
+        "index": 14,
+        "joint": "right_ankle",
+        "deg": -26.0
+      }
+    ]
+  },
+  "source": {
+    "repository": "https://github.com/JoyandAI/OpenMicroDuck",
+    "commit": "b88bdd57cca4826153606ff5c8fd36d08d3ab9fc",
+    "settings": "policies/OpenMD_policy_settings_20261028.json"
+  }
+}
