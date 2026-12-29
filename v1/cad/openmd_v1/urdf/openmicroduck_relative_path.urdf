@@ -1,0 +1,1570 @@
+<robot name="openmicroduck" version="1.0">
+  <!--
+    Each visual part is its own link so its mass can be edited alone.
+    Fixed joints keep the part in the parent frame. Joint frames (*_link)
+    keep a negligible mass; edit the child part links instead.
+    Part masses of one original link sum to that link's previous mass,
+    split by visual-mesh volume. Inertia matches the mass written here;
+    if you change a mass, multiply that link's six inertia values by
+    new_mass / old_mass.
+  -->
+
+  <joint name="hip_yaw_left_joint" type="revolute">
+    <limit lower="-0.30000" upper="1.57000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="3.14159 0.00000 0.00000" xyz="0.006949 0.017534 -0.003"/>
+    <parent link="base_link"/>
+    <child link="hip_yaw_left_link"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <joint name="hip_left_joint" type="revolute">
+    <limit lower="-0.46000" upper="0.78500" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="-1.57080 0.00000 -1.57080" xyz="0.014601 4.7e-05 0.014487"/>
+    <parent link="hip_yaw_left_link"/>
+    <child link="hip_left_link"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <joint name="neck_link_joint" type="revolute">
+    <limit lower="-2.60000" upper="1.14000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="1.57080 0.00000 0.00000" xyz="0.027 0.0145 0.032421"/>
+    <parent link="base_link"/>
+    <child link="neck_link"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <joint name="head_pitch_link_joint" type="revolute">
+    <limit lower="-1.60000" upper="1.60000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0.05 0"/>
+    <parent link="neck_link"/>
+    <child link="head_pitch_link"/>
+    <axis xyz="0 0 -1"/>
+  </joint>
+  <joint name="head_yaw_link_joint" type="revolute">
+    <limit lower="-3.14000" upper="3.14000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="1.57080 0.00000 0.00000" xyz="0 0.018693 0.0145"/>
+    <parent link="head_pitch_link"/>
+    <child link="head_yaw_link"/>
+    <axis xyz="0 0 -1"/>
+  </joint>
+  <joint name="head_roll_link_joint" type="revolute">
+    <limit lower="-0.45000" upper="0.45000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="-1.57080 0.00000 -1.57080" xyz="-0.0179 -4e-06 -0.014504"/>
+    <parent link="head_yaw_link"/>
+    <child link="head_roll_link"/>
+    <axis xyz="0 0 -1"/>
+  </joint>
+  <joint name="jaw_link_joint" type="fixed">
+    <origin rpy="-0.22084 1.57080 -0.22084" xyz="0.039996 0.003 0.017996"/>
+    <parent link="head_roll_link"/>
+    <child link="jaw_link"/>
+  </joint>
+  <joint name="upper_leg_left_joint" type="revolute">
+    <limit lower="-3.14000" upper="3.14000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="-0.22084 1.57080 -0.22084" xyz="0.023013 -1.3e-05 -0.01655"/>
+    <parent link="hip_left_link"/>
+    <child link="upper_leg_left_link"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <joint name="leg_left_link_joint" type="revolute">
+    <limit lower="-1.87000" upper="1.57000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="0.00000 0.00000 -0.00000" xyz="0.035756 -0.022021 -5e-05"/>
+    <parent link="upper_leg_left_link"/>
+    <child link="leg_left_link"/>
+    <axis xyz="0 0 -1"/>
+  </joint>
+  <joint name="foot_left_joint" type="revolute">
+    <limit lower="-1.20000" upper="1.20000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="0.00000 0.00000 -0.00000" xyz="2.1e-05 -0.041979 5e-05"/>
+    <parent link="leg_left_link"/>
+    <child link="foot_left_link"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <joint name="hip_yaw_right_joint" type="revolute">
+    <limit lower="-1.57000" upper="0.30000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="3.14159 0.00000 0.00000" xyz="0.006949 -0.017466 -0.003"/>
+    <parent link="base_link"/>
+    <child link="hip_yaw_right_link"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <joint name="hip_right_link_joint" type="revolute">
+    <limit lower="-0.44000" upper="0.46000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="-1.57080 0.00000 -1.57080" xyz="0.014601 2.1e-05 0.014513"/>
+    <parent link="hip_yaw_right_link"/>
+    <child link="hip_right_link"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <joint name="upper_leg_right_joint" type="revolute">
+    <limit lower="-3.14000" upper="3.14000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="0.00000 -1.57080 0.00000" xyz="-0.023013 1.3e-05 -0.01655"/>
+    <parent link="hip_right_link"/>
+    <child link="upper_leg_right_link"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+  <joint name="leg_right_joint" type="revolute">
+    <limit lower="-1.57000" upper="1.80000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="-0.00000 0.00000 0.00000" xyz="-0.035798 -0.022021 -5e-05"/>
+    <parent link="upper_leg_right_link"/>
+    <child link="leg_right_link"/>
+    <axis xyz="0 0 -1"/>
+  </joint>
+  <joint name="foot_right_joint" type="revolute">
+    <limit lower="-1.20000" upper="1.20000" effort="0.00000" velocity="0.00000"/>
+    <origin rpy="-0.00000 0.00000 0.00000" xyz="2.1e-05 -0.041979 5e-05"/>
+    <parent link="leg_right_link"/>
+    <child link="foot_right_link"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+
+  <link name="base_link">
+    <!-- Frame for joints. Previous combined mass 0.19100 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="banana_pcb_locker">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.03046043 0.00054713 0.03449823"/>
+      <mass value="0.0009846"/>
+      <inertia ixx="2.416e-07" ixy="0" ixz="1e-10" iyy="3.9e-09" iyz="-1.1e-09" izz="2.383e-07"/>
+    </inertial>
+    <visual name="banana_pcb_locker">
+      <material name="gray"/>
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.0294 0 0.034778"/>
+      <geometry>
+        <mesh filename="../meshes/stl/banana_pcb_locker.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="banana_pcb_locker_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="banana_pcb_locker"/>
+  </joint>
+  <link name="left_shell">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.00959374 0.02267697 0.02466286"/>
+      <mass value="0.0131643"/>
+      <inertia ixx="2.8416e-06" ixy="1.595e-07" ixz="6.04e-07" iyy="8.934e-06" iyz="3.382e-07" izz="7.9674e-06"/>
+    </inertial>
+    <visual name="left_shell">
+      <material name="white"/>
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.004945 0.014907 0.021103"/>
+      <geometry>
+        <mesh filename="../meshes/stl/left_shell.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="left_shell.001">
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.004945 0.014907 0.021103"/>
+      <geometry>
+        <mesh filename="../meshes/stl/left_shell.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="left_shell_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="left_shell"/>
+  </joint>
+  <link name="18650_2s">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.03481129 -5.816e-06 -0.0041466"/>
+      <mass value="0.092457"/>
+      <inertia ixx="4.91519e-05" ixy="5.1e-09" ixz="-5.516e-07" iyy="4.12575e-05" iyz="1.81e-08" izz="1.37779e-05"/>
+    </inertial>
+    <visual name="18650_2s">
+      <material name="blue"/>
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.034954 -4e-06 -0.003854"/>
+      <geometry>
+        <mesh filename="../meshes/stl/18650_2s.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="18650_2s.001">
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.034954 -4e-06 -0.003854"/>
+      <geometry>
+        <mesh filename="../meshes/stl/18650_2s.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="18650_2s_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="18650_2s"/>
+  </joint>
+  <link name="power_support">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.02210686 4.234e-05 0.00084825"/>
+      <mass value="0.015300"/>
+      <inertia ixx="1.14517e-05" ixy="-7e-10" ixz="1.03e-08" iyy="8.4633e-06" iyz="-2.35e-08" izz="3.1867e-06"/>
+    </inertial>
+    <visual name="power_support">
+      <material name="gray"/>
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.0215 0 -0.002323"/>
+      <geometry>
+        <mesh filename="../meshes/stl/power_support.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="power_support_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="power_support"/>
+  </joint>
+  <link name="right_shell">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.00975357 -0.02345879 0.0247836"/>
+      <mass value="0.0131643"/>
+      <inertia ixx="2.7451e-06" ixy="-1.24e-07" ixz="5.562e-07" iyy="8.898e-06" iyz="-3.485e-07" izz="7.8658e-06"/>
+    </inertial>
+    <visual name="right_shell">
+      <material name="white"/>
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.004949 -0.016382 0.02118"/>
+      <geometry>
+        <mesh filename="../meshes/stl/right_shell.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="right_shell.001">
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.004949 -0.016382 0.02118"/>
+      <geometry>
+        <mesh filename="../meshes/stl/right_shell.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="right_shell_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="right_shell"/>
+  </joint>
+  <link name="trunk_base">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.00113223 -6e-09 -0.0015"/>
+      <mass value="0.0045458"/>
+      <inertia ixx="1.2821e-06" ixy="0" ixz="0" iyy="5.008e-07" iyz="0" izz="1.776e-06"/>
+    </inertial>
+    <visual name="trunk_base">
+      <material name="white"/>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/trunk_base.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="trunk_base.001">
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/trunk_base.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="trunk_base_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="trunk_base"/>
+  </joint>
+  <link name="hd1910_20">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00010385 0.0175 0.01115865"/>
+      <mass value="0.023606"/>
+      <inertia ixx="1.9473e-06" ixy="0" ixz="-1.7e-08" iyy="3.5096e-06" iyz="0" izz="2.9754e-06"/>
+    </inertial>
+    <visual name="hd1910_20">
+      <material name="black"/>
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.0005 0.0175 0.0115"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_20.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="hd1910_20_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="hd1910_20"/>
+  </joint>
+  <link name="hd1910_10">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00010385 -0.0175 0.01115865"/>
+      <mass value="0.023606"/>
+      <inertia ixx="1.9473e-06" ixy="0" ixz="-1.7e-08" iyy="3.5096e-06" iyz="0" izz="2.9754e-06"/>
+    </inertial>
+    <visual name="hd1910_10">
+      <material name="black"/>
+      <origin rpy="1.57080 0.00000 0.00000" xyz="-0.0005 -0.0175 0.0115"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_10.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="hd1910_10_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="hd1910_10"/>
+  </joint>
+  <link name="hip_yaw_left_link">
+    <!-- Frame for joints. Previous combined mass 0.02370 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="hd1910_21">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00039235 3.4026e-05 0.02139614"/>
+      <mass value="0.023606"/>
+      <inertia ixx="2.9754e-06" ixy="0" ixz="-1.7e-08" iyy="3.5096e-06" iyz="0" izz="1.9473e-06"/>
+    </inertial>
+    <visual name="hd1910_21">
+      <material name="black"/>
+      <origin rpy="-1.57080 0.00000 0.00000" xyz="0.014551 3.4e-05 0.0145"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_21.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hd1910_21.001">
+      <origin rpy="-1.57080 0.00000 0.00000" xyz="0.014551 3.4e-05 0.0145"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_21.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hd1910_21_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="hip_yaw_left_link"/>
+    <child link="hd1910_21"/>
+  </joint>
+  <link name="hip_yaw2roll_left">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00159828 3.4074e-05 0.00828029"/>
+      <mass value="0.0037598"/>
+      <inertia ixx="5.606e-07" ixy="0" ixz="-1.743e-07" iyy="7.409e-07" iyz="0" izz="4.498e-07"/>
+    </inertial>
+    <visual name="hip_yaw2roll_left">
+      <material name="black"/>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw2roll.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hip_yaw2roll_left.001">
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw2roll.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hip_yaw2roll_left_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="hip_yaw_left_link"/>
+    <child link="hip_yaw2roll_left"/>
+  </joint>
+  <link name="foot_right_link">
+    <!-- Frame for joints. Previous combined mass 0.02723 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="ankle_right">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00199493 -0.00829239 0.01075616"/>
+      <mass value="0.005802"/>
+      <inertia ixx="1.2471e-06" ixy="-6.7e-09" ixz="-3e-09" iyy="1.6435e-06" iyz="-5.35e-08" izz="7.398e-07"/>
+    </inertial>
+    <visual name="ankle_right">
+      <material name="orange"/>
+      <origin rpy="-0.00000 0.00000 -0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ankle_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="ankle_right_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="foot_right_link"/>
+    <child link="ankle_right"/>
+  </joint>
+  <link name="bearing101503">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 -5e-09 -0.0065"/>
+      <mass value="0.0013367"/>
+      <inertia ixx="2.81196e-08" ixy="0" ixz="0" iyy="2.81196e-08" iyz="0" izz="5.42016e-08"/>
+    </inertial>
+    <visual name="bearing101503">
+      <material name="silver"/>
+      <origin rpy="-0.00000 0.00000 -0.00000" xyz="0 0 -0.0065"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bearing101503.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="bearing101503_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="foot_right_link"/>
+    <child link="bearing101503"/>
+  </joint>
+  <link name="foot_right">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00953222 -0.01473883 0.00858127"/>
+      <mass value="0.0128968"/>
+      <inertia ixx="1.9368e-06" ixy="-1.486e-07" ixz="-2.45e-08" iyy="5.0513e-06" iyz="-6.37e-08" izz="3.5161e-06"/>
+    </inertial>
+    <visual name="foot_right">
+      <material name="orange"/>
+      <origin rpy="-0.00000 0.00000 -0.00000" xyz="0.007 -0.014573 0.009424"/>
+      <geometry>
+        <mesh filename="../meshes/stl/foot_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="foot_right.001">
+      <origin rpy="-0.00000 0.00000 -0.00000" xyz="0.007 -0.014573 0.009424"/>
+      <geometry>
+        <mesh filename="../meshes/stl/foot_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="foot_right_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="foot_right_link"/>
+    <child link="foot_right"/>
+  </joint>
+  <link name="sole_right">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00676859 -0.01975038 0.00884185"/>
+      <mass value="0.0074075"/>
+      <inertia ixx="1.3707e-06" ixy="-1.1e-09" ixz="-2.2e-09" iyy="3.3698e-06" iyz="-4.19e-08" izz="2.1887e-06"/>
+    </inertial>
+    <visual name="sole_right">
+      <material name="yellow"/>
+      <origin rpy="-0.00000 0.00000 -0.00000" xyz="0.007 -0.018573 0.009543"/>
+      <geometry>
+        <mesh filename="../meshes/stl/sole_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="sole_right.001">
+      <origin rpy="-0.00000 0.00000 -0.00000" xyz="0.007 -0.018573 0.009543"/>
+      <geometry>
+        <mesh filename="../meshes/stl/sole_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="sole_right_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="foot_right_link"/>
+    <child link="sole_right"/>
+  </joint>
+  <link name="neck_link">
+    <!-- Frame for joints. Previous combined mass 0.04450 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="neck_left">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="1.2e-08 0.02499999 0.027"/>
+      <mass value="0.0012852"/>
+      <inertia ixx="1.35e-08" ixy="0" ixz="0" iyy="3.86e-08" iyz="0" izz="5.11e-08"/>
+    </inertial>
+    <visual name="neck_left">
+      <material name="gray"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0.025 0.027"/>
+      <geometry>
+        <mesh filename="../meshes/stl/neck.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="neck_left_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="neck_link"/>
+    <child link="neck_left"/>
+  </joint>
+  <link name="neck_right">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="1.3e-08 0.02499999 0.00200001"/>
+      <mass value="0.0012852"/>
+      <inertia ixx="1.35e-08" ixy="0" ixz="0" iyy="3.86e-08" iyz="0" izz="5.11e-08"/>
+    </inertial>
+    <visual name="neck_right">
+      <material name="gray"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0.025 0.002"/>
+      <geometry>
+        <mesh filename="../meshes/stl/neck.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="neck_right_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="neck_link"/>
+    <child link="neck_right"/>
+  </joint>
+  <link name="hd1910_30">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-1e-09 0.00689618 0.01415865"/>
+      <mass value="0.023606"/>
+      <inertia ixx="3.5095e-06" ixy="0" ixz="0" iyy="1.9473e-06" iyz="1.7e-08" izz="2.9753e-06"/>
+    </inertial>
+    <visual name="hd1910_30">
+      <material name="black"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_30.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="hd1910_30_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="neck_link"/>
+    <child link="hd1910_30"/>
+  </joint>
+  <link name="hd1910_31">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="1e-09 0.04310388 0.01415865"/>
+      <mass value="0.023606"/>
+      <inertia ixx="3.5095e-06" ixy="0" ixz="0" iyy="1.9473e-06" iyz="-1.7e-08" izz="2.9753e-06"/>
+    </inertial>
+    <visual name="hd1910_31">
+      <material name="black"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0.05 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_31.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hd1910_31.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0.05 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_31.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hd1910_31_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="neck_link"/>
+    <child link="hd1910_31"/>
+  </joint>
+  <link name="head_pitch_link">
+    <!-- Frame for joints. Source link had no inertial; the child mass is estimated from the average density of the other links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="neck_pitch">
+    <!-- Estimated. The source head_pitch_link had no inertial. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-2.13e-07 0.00931364 0.01449999"/>
+      <mass value="0.0062366"/>
+      <inertia ixx="1.3451e-06" ixy="0" ixz="0" iyy="1.2101e-06" iyz="0" izz="5.046e-07"/>
+    </inertial>
+    <visual name="neck_pitch">
+      <material name="gray"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="-2e-06 2e-06 0.0145"/>
+      <geometry>
+        <mesh filename="../meshes/stl/neck_pitch.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="neck_pitch.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="-2e-06 2e-06 0.0145"/>
+      <geometry>
+        <mesh filename="../meshes/stl/neck_pitch.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="neck_pitch_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_pitch_link"/>
+    <child link="neck_pitch"/>
+  </joint>
+  <link name="head_yaw_link">
+    <!-- Frame for joints. Previous combined mass 0.02520 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="hd1910_32">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-2e-09 0.00689615 -0.01415861"/>
+      <mass value="0.023053"/>
+      <inertia ixx="3.42729e-06" ixy="0" ixz="0" iyy="1.90168e-06" iyz="-1.66018e-08" izz="2.9056e-06"/>
+    </inertial>
+    <visual name="hd1910_32">
+      <material name="black"/>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_32.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="hd1910_32_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_yaw_link"/>
+    <child link="hd1910_32"/>
+  </joint>
+  <link name="yaw_roll_motion">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.00021799 0.00433233 -0.02040122"/>
+      <mass value="0.0063534"/>
+      <inertia ixx="7.877e-07" ixy="-7e-08" ixz="7.9e-09" iyy="1.201e-06" iyz="1.144e-07" izz="1.44e-06"/>
+    </inertial>
+    <visual name="yaw_roll_motion">
+      <material name="white"/>
+      <origin rpy="-1.57080 0.00000 -1.57080" xyz="-0.0179 -4e-06 -0.014504"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw_roll_motion.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="yaw_roll_motion_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_yaw_link"/>
+    <child link="yaw_roll_motion"/>
+  </joint>
+  <link name="bearing_et2216">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.0037"/>
+      <inertia ixx="7.75546e-08" ixy="0" ixz="0" iyy="7.75546e-08" iyz="0" izz="1.50262e-07"/>
+    </inertial>
+    <visual name="bearing_et2216">
+      <material name="silver"/>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bearing_ET2216.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="yaw_roll_et2216_fixed" type="fixed">
+    <origin rpy="0.00000 1.57080 0.00000" xyz="0.014 0.0 -0.014"/>
+    <parent link="yaw_roll_motion"/>
+    <child link="bearing_et2216"/>
+  </joint>
+  <link name="head_roll_link">
+    <!-- Frame for joints. Previous combined mass 0.15200 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="bottom_head_shell">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.00128799 -0.00991671 0.01911924"/>
+      <mass value="0.0284056"/>
+      <inertia ixx="3.13244e-05" ixy="1.087e-07" ixz="7.3e-09" iyy="4.95824e-05" iyz="-2.1273e-06" izz="1.93148e-05"/>
+    </inertial>
+    <visual name="bottom_head_shell">
+      <material name="orange"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-4e-06 -0.006872 0.019874"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bottom_head_shell.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="bottom_head_shell.001">
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-4e-06 -0.006872 0.019874"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bottom_head_shell.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="bottom_head_shell_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="bottom_head_shell"/>
+  </joint>
+  <link name="elec_rpi_robot_hat_pcb">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00010767 0.01522895 0.05148"/>
+      <mass value="0.0107071"/>
+      <inertia ixx="7.773e-07" ixy="7.5e-09" ixz="0" iyy="3.6815e-06" iyz="0" izz="4.4578e-06"/>
+    </inertial>
+    <visual name="elec_rpi_robot_hat_pcb">
+      <material name="green"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-2e-06 0.015439 0.05148"/>
+      <geometry>
+        <mesh filename="../meshes/stl/elec_rpi_robot_hat_pcb.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="elec_rpi_robot_hat_pcb_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="elec_rpi_robot_hat_pcb"/>
+  </joint>
+  <link name="face_part">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00058094 0.01497798 0.07106868"/>
+      <mass value="0.010108"/>
+      <inertia ixx="1.4067e-06" ixy="-1.41e-08" ixz="8.6e-09" iyy="5.2768e-06" iyz="8.1e-09" izz="6.526e-06"/>
+    </inertial>
+    <visual name="face_part">
+      <material name="gray"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-9.5e-05 0.01701 0.06705"/>
+      <geometry>
+        <mesh filename="../meshes/stl/face_part.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="face_part_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="face_part"/>
+  </joint>
+  <link name="lens">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-9.5059e-05 0.01549599 0.07326373"/>
+      <mass value="0.003000"/>
+      <inertia ixx="1.139e-07" ixy="0" ixz="0" iyy="1.139e-07" iyz="0" izz="8.11e-08"/>
+    </inertial>
+    <visual name="lens">
+      <material name="trans_black"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-9.5e-05 0.015496 0.07234"/>
+      <geometry>
+        <mesh filename="../meshes/stl/lens.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="lens_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="lens"/>
+  </joint>
+  <link name="m12_lens_holder">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-9.5012e-05 0.01546143 0.06303944"/>
+      <mass value="0.002849"/>
+      <inertia ixx="1.279e-07" ixy="0" ixz="0" iyy="1.451e-07" iyz="4e-10" izz="1.742e-07"/>
+    </inertial>
+    <visual name="m12_lens_holder">
+      <material name="gray"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-9.5e-05 0.015496 0.06298"/>
+      <geometry>
+        <mesh filename="../meshes/stl/m12_lens_holder.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="m12_lens_holder_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="m12_lens_holder"/>
+  </joint>
+  <link name="motor_support">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.00157792 0.0067389 0.01738021"/>
+      <mass value="0.0092952"/>
+      <inertia ixx="3.1502e-06" ixy="-2.462e-07" ixz="-2.878e-07" iyy="7.0764e-06" iyz="-3.98e-08" izz="4.6154e-06"/>
+    </inertial>
+    <visual name="motor_support">
+      <material name="white"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-0.002754 0.005296 0.0171"/>
+      <geometry>
+        <mesh filename="../meshes/stl/motor_support.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="motor_support_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="motor_support"/>
+  </joint>
+  <link name="noenoeil">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-9.4989e-05 0.01549609 0.07719594"/>
+      <mass value="0.002452"/>
+      <inertia ixx="1.839e-07" ixy="0" ixz="0" iyy="1.839e-07" iyz="0" izz="3.423e-07"/>
+    </inertial>
+    <visual name="noenoeil">
+      <material name="yellow"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-9.5e-05 0.015496 0.07655"/>
+      <geometry>
+        <mesh filename="../meshes/stl/noenoeil.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="noenoeil.001">
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-9.5e-05 0.015496 0.07655"/>
+      <geometry>
+        <mesh filename="../meshes/stl/noenoeil.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="noenoeil_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="noenoeil"/>
+  </joint>
+  <link name="pcb__raspberry_pi_zero_2_w">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-1.4909e-05 0.01524118 0.06001001"/>
+      <mass value="0.015750"/>
+      <inertia ixx="1.1489e-06" ixy="0" ixz="0" iyy="5.4417e-06" iyz="0" izz="6.5836e-06"/>
+    </inertial>
+    <visual name="pcb__raspberry_pi_zero_2_w">
+      <material name="green"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-1.5e-05 0.015431 0.06001"/>
+      <geometry>
+        <mesh filename="../meshes/stl/pcb__raspberry_pi_zero_2_w.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="pcb__raspberry_pi_zero_2_w_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="pcb__raspberry_pi_zero_2_w"/>
+  </joint>
+  <link name="soft_mouth_top">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-4.03e-06 -0.0066976 0.0613874"/>
+      <mass value="0.003203"/>
+      <inertia ixx="3.202e-07" ixy="0" ixz="0" iyy="2.5501e-06" iyz="8e-09" izz="2.2326e-06"/>
+    </inertial>
+    <visual name="soft_mouth_top">
+      <material name="yellow"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-4e-06 -0.007537 0.059865"/>
+      <geometry>
+        <mesh filename="../meshes/stl/soft_mouth_top.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="soft_mouth_top_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="soft_mouth_top"/>
+  </joint>
+  <link name="speaker">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00071 0.01349599 -0.013523"/>
+      <mass value="0.007764"/>
+      <inertia ixx="4.361e-07" ixy="0" ixz="0" iyy="1.1969e-06" iyz="0" izz="8.243e-07"/>
+    </inertial>
+    <visual name="speaker">
+      <material name="black"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="0.00071 0.013496 -0.013523"/>
+      <geometry>
+        <mesh filename="../meshes/stl/speaker.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="speaker_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="speaker"/>
+  </joint>
+  <link name="top_head_shell">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-1.8156e-05 0.02192188 0.02722009"/>
+      <mass value="0.032721"/>
+      <inertia ixx="5.05043e-05" ixy="-5.1e-09" ixz="-5e-09" iyy="7.09523e-05" iyz="-4.8528e-06" izz="3.16205e-05"/>
+    </inertial>
+    <visual name="top_head_shell">
+      <material name="white"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-4e-06 0.018663 0.022845"/>
+      <geometry>
+        <mesh filename="../meshes/stl/top_head_shell.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="top_head_shell.001">
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-4e-06 0.018663 0.022845"/>
+      <geometry>
+        <mesh filename="../meshes/stl/top_head_shell.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="top_head_shell_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="top_head_shell"/>
+  </joint>
+  <link name="hd1910_33">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.00690015 -4.002e-06 -0.01415865"/>
+      <mass value="0.023053"/>
+      <inertia ixx="1.90168e-06" ixy="0" ixz="1.66018e-08" iyy="3.42729e-06" iyz="0" izz="2.9057e-06"/>
+    </inertial>
+    <visual name="hd1910_33">
+      <material name="black"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="-0.007504 -4e-06 -0.0145"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_33.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="hd1910_33_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="hd1910_33"/>
+  </joint>
+  <link name="hd1910_34">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.02583734 0.00299599 0.02489615"/>
+      <mass value="0.023053"/>
+      <inertia ixx="2.9057e-06" ixy="0" ixz="-1.66018e-08" iyy="3.42729e-06" iyz="0" izz="1.90168e-06"/>
+    </inertial>
+    <visual name="hd1910_34">
+      <material name="black"/>
+      <origin rpy="0.00000 -1.57080 0.00000" xyz="0.025496 0.002996 0.0255"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_34.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="hd1910_34_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="head_roll_link"/>
+    <child link="hd1910_34"/>
+  </joint>
+  <link name="jaw_link">
+    <!-- Frame for joints. Previous combined mass 0.02177 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="bearing101503.002">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-3.997e-06 -4.004e-06 -0.0782"/>
+      <mass value="0.0013367"/>
+      <inertia ixx="2.81196e-08" ixy="0" ixz="0" iyy="2.81196e-08" iyz="0" izz="5.42016e-08"/>
+    </inertial>
+    <visual name="bearing101503.002">
+      <material name="silver"/>
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="-4e-06 -4e-06 -0.0782"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bearing101503.002.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="bearing101503.002_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="jaw_link"/>
+    <child link="bearing101503.002"/>
+  </joint>
+  <link name="jaw">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.0311334 -0.01379497 -0.04168595"/>
+      <mass value="0.010689"/>
+      <inertia ixx="1.2861e-05" ixy="-1.2517e-06" ixz="5.598e-07" iyy="1.7092e-05" iyz="2.491e-07" izz="5.4904e-06"/>
+    </inertial>
+    <visual name="jaw">
+      <material name="orange"/>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/jaw.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="jaw.001">
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/jaw.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="jaw_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="jaw_link"/>
+    <child link="jaw"/>
+  </joint>
+  <link name="jaw_soft">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.04325391 -0.01446891 -0.03999898"/>
+      <mass value="0.008359"/>
+      <inertia ixx="5.3396e-06" ixy="-4.2e-09" ixz="0" iyy="5.8423e-06" iyz="0" izz="5.883e-07"/>
+    </inertial>
+    <visual name="jaw_soft">
+      <material name="yellow"/>
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="-0.041621 -0.014533 -0.04"/>
+      <geometry>
+        <mesh filename="../meshes/stl/jaw_soft.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="jaw_soft_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="jaw_link"/>
+    <child link="jaw_soft"/>
+  </joint>
+  <link name="hip_left_link">
+    <!-- Frame for joints. Previous combined mass 0.00370 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="hip_left">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.01239754 -1.3158e-05 -0.00331436"/>
+      <mass value="0.0052504"/>
+      <inertia ixx="5.902e-07" ixy="0" ixz="2.595e-07" iyy="8.516e-07" iyz="0" izz="5.06e-07"/>
+    </inertial>
+    <visual name="hip_left">
+      <material name="gray"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hip_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hip_left.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hip_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hip_left_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="hip_left_link"/>
+    <child link="hip_left"/>
+  </joint>
+  <link name="upper_leg_left_link">
+    <!-- Frame for joints. Previous combined mass 0.05030 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="upper_leg_left">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.02633089 -0.00205701 0.02331173"/>
+      <mass value="0.0045505"/>
+      <inertia ixx="1.0481e-06" ixy="1.869e-07" ixz="1.872e-07" iyy="1.5599e-06" iyz="2.152e-07" izz="1.9924e-06"/>
+    </inertial>
+    <visual name="upper_leg_left">
+      <material name="white"/>
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="0 0 -0.0405"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="upper_leg_left.001">
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="0 0 -0.0405"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="upper_leg_left_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="upper_leg_left_link"/>
+    <child link="upper_leg_left"/>
+  </joint>
+  <link name="upper_leg_rigid_plate_L">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.02653585 -0.00298066 0.0015"/>
+      <mass value="0.0030902"/>
+      <inertia ixx="3.315e-07" ixy="1.121e-07" ixz="0" iyy="6.391e-07" iyz="0" izz="9.661e-07"/>
+    </inertial>
+    <visual name="upper_leg_rigid_plate_L">
+      <material name="gray"/>
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="0.01803 -0.010498 0.0015"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_rigidity_plate.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="upper_leg_rigid_plate_L.001">
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="0.01803 -0.010498 0.0015"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_rigidity_plate.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="upper_leg_rigid_plate_L_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="upper_leg_left_link"/>
+    <child link="upper_leg_rigid_plate_L"/>
+  </joint>
+  <link name="hd1910_23">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.03577703 -0.0151038 0.01415863"/>
+      <mass value="0.023053"/>
+      <inertia ixx="3.42729e-06" ixy="0" ixz="0" iyy="1.90168e-06" iyz="1.65041e-08" izz="2.9057e-06"/>
+    </inertial>
+    <visual name="hd1910_23">
+      <material name="black"/>
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="0.035777 -0.022 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_23.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hd1910_23.001">
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="0.035777 -0.022 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_23.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hd1910_23_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="upper_leg_left_link"/>
+    <child link="hd1910_23"/>
+  </joint>
+  <link name="hd1910_22">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00689615 8e-09 0.01415865"/>
+      <mass value="0.023053"/>
+      <inertia ixx="1.90158e-06" ixy="0" ixz="1.65041e-08" iyy="3.42729e-06" iyz="0" izz="2.9057e-06"/>
+    </inertial>
+    <visual name="hd1910_22">
+      <material name="black"/>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_22.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hd1910_22.001">
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_22.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hd1910_22_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="upper_leg_left_link"/>
+    <child link="hd1910_22"/>
+  </joint>
+  <link name="leg_left_link">
+    <!-- Frame for joints. Previous combined mass 0.02470 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="leg_left">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="2.1106e-05 -0.01526876 -0.0040264"/>
+      <mass value="0.0043543"/>
+      <inertia ixx="1.0322e-06" ixy="0" ixz="0" iyy="1.151e-07" iyz="-3.4e-08" izz="1.1223e-06"/>
+    </inertial>
+    <visual name="leg_left">
+      <material name="gray"/>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/leg_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="leg_left.001">
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/leg_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="leg_left_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="leg_left_link"/>
+    <child link="leg_left"/>
+  </joint>
+  <link name="hd1910_24">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="2.1024e-05 -0.03508288 0.00989133"/>
+      <mass value="0.023053"/>
+      <inertia ixx="3.42729e-06" ixy="0" ixz="0" iyy="1.90168e-06" iyz="-1.65041e-08" izz="2.9057e-06"/>
+    </inertial>
+    <visual name="hd1910_24">
+      <material name="black"/>
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="2.1e-05 -0.041979 0.02405"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_24.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hd1910_24.001">
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="2.1e-05 -0.041979 0.02405"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_24.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hd1910_24_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="leg_left_link"/>
+    <child link="hd1910_24"/>
+  </joint>
+  <link name="foot_left_link">
+    <!-- Frame for joints. Previous combined mass 0.02723 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="ankle_left">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.0019992 -0.00827594 0.01078685"/>
+      <mass value="0.005784"/>
+      <inertia ixx="1.2425e-06" ixy="6.5e-09" ixz="2.6e-09" iyy="1.6392e-06" iyz="-5.21e-08" izz="7.382e-07"/>
+    </inertial>
+    <visual name="ankle_left">
+      <material name="orange"/>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/ankle_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="ankle_left_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="foot_left_link"/>
+    <child link="ankle_left"/>
+  </joint>
+  <link name="bearing101503.001">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 -5e-09 -0.0065"/>
+      <mass value="0.0013367"/>
+      <inertia ixx="2.81196e-08" ixy="0" ixz="0" iyy="2.81196e-08" iyz="0" izz="5.42016e-08"/>
+    </inertial>
+    <visual name="bearing101503.001">
+      <material name="silver"/>
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="0 0 -0.0065"/>
+      <geometry>
+        <mesh filename="../meshes/stl/bearing101503.001.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+  </link>
+  <joint name="bearing101503.001_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="foot_left_link"/>
+    <child link="bearing101503.001"/>
+  </joint>
+  <link name="foot_left">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.00953222 -0.01473883 0.00858127"/>
+      <mass value="0.012908"/>
+      <inertia ixx="1.9385e-06" ixy="1.486e-07" ixz="2.45e-08" iyy="5.0557e-06" iyz="-6.38e-08" izz="3.5191e-06"/>
+    </inertial>
+    <visual name="foot_left">
+      <material name="orange"/>
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="-0.007 -0.014573 0.009424"/>
+      <geometry>
+        <mesh filename="../meshes/stl/foot_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="foot_left.001">
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="-0.007 -0.014573 0.009424"/>
+      <geometry>
+        <mesh filename="../meshes/stl/foot_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="foot_left_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="foot_left_link"/>
+    <child link="foot_left"/>
+  </joint>
+  <link name="sole_left">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.00676859 -0.01975038 0.00860385"/>
+      <mass value="0.0074075"/>
+      <inertia ixx="1.3708e-06" ixy="1.1e-09" ixz="2.2e-09" iyy="3.3699e-06" iyz="-4.19e-08" izz="2.1887e-06"/>
+    </inertial>
+    <visual name="sole_left">
+      <material name="yellow"/>
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="-0.007 -0.018573 0.009305"/>
+      <geometry>
+        <mesh filename="../meshes/stl/sole_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="sole_left.001">
+      <origin rpy="-3.14159 -0.00000 3.14159" xyz="-0.007 -0.018573 0.009305"/>
+      <geometry>
+        <mesh filename="../meshes/stl/sole_left.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="sole_left_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="foot_left_link"/>
+    <child link="sole_left"/>
+  </joint>
+  <link name="hip_yaw_right_link">
+    <!-- Frame for joints. Previous combined mass 0.02370 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="hd1910_11">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00039235 3.4026e-05 0.02139614"/>
+      <mass value="0.023606"/>
+      <inertia ixx="2.9754e-06" ixy="0" ixz="-1.7e-08" iyy="3.5096e-06" iyz="0" izz="1.9473e-06"/>
+    </inertial>
+    <visual name="hd1910_11">
+      <material name="black"/>
+      <origin rpy="-1.57080 0.00000 0.00000" xyz="0.014551 3.4e-05 0.0145"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_11.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hd1910_11.001">
+      <origin rpy="-1.57080 0.00000 0.00000" xyz="0.014551 3.4e-05 0.0145"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_11.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hd1910_11_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="hip_yaw_right_link"/>
+    <child link="hd1910_11"/>
+  </joint>
+  <link name="hip_yaw2roll_right">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0.00159828 3.4071e-05 0.00828029"/>
+      <mass value="0.0037598"/>
+      <inertia ixx="5.606e-07" ixy="0" ixz="-1.743e-07" iyy="7.409e-07" iyz="0" izz="4.498e-07"/>
+    </inertial>
+    <visual name="hip_yaw2roll_right">
+      <material name="black"/>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw2roll.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hip_yaw2roll_right.001">
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/yaw2roll.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hip_yaw2roll_right_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="hip_yaw_right_link"/>
+    <child link="hip_yaw2roll_right"/>
+  </joint>
+  <link name="hip_right_link">
+    <!-- Frame for joints. Previous combined mass 0.00370 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="hip_right">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.01239754 1.3122e-05 -0.00331436"/>
+      <mass value="0.0052504"/>
+      <inertia ixx="5.902e-07" ixy="0" ixz="-2.595e-07" iyy="8.516e-07" iyz="0" izz="5.06e-07"/>
+    </inertial>
+    <visual name="hip_right">
+      <material name="gray"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hip_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hip_right.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hip_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hip_right_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="hip_right_link"/>
+    <child link="hip_right"/>
+  </joint>
+  <link name="upper_leg_right_link">
+    <!-- Frame for joints. Previous combined mass 0.05030 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="hd1910_12">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.0071483 1.4e-08 0.01366567"/>
+      <mass value="0.023053"/>
+      <inertia ixx="1.79885e-06" ixy="0" ixz="6.41609e-08" iyy="3.33861e-06" iyz="0" izz="2.94369e-06"/>
+    </inertial>
+    <visual name="hd1910_12">
+      <material name="black"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_12.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hd1910_12.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_12.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hd1910_12_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="upper_leg_right_link"/>
+    <child link="hd1910_12"/>
+  </joint>
+  <link name="upper_leg_right">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.0263309 -0.00205711 0.02331173"/>
+      <mass value="0.0045505"/>
+      <inertia ixx="1.0481e-06" ixy="-1.869e-07" ixz="-1.871e-07" iyy="1.5599e-06" iyz="2.152e-07" izz="1.9924e-06"/>
+    </inertial>
+    <visual name="upper_leg_right">
+      <material name="white"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 -0.0405"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="upper_leg_right.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 -0.0405"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="upper_leg_right_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="upper_leg_right_link"/>
+    <child link="upper_leg_right"/>
+  </joint>
+  <link name="upper_leg_rigid_plate_R">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.02653584 -0.00298064 0.00149998"/>
+      <mass value="0.0030902"/>
+      <inertia ixx="3.316e-07" ixy="-1.12e-07" ixz="0" iyy="6.391e-07" iyz="0" izz="9.66e-07"/>
+    </inertial>
+    <visual name="upper_leg_rigid_plate_R">
+      <material name="gray"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="-0.01803 -0.010498 0.0015"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_rigidity_plate.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="upper_leg_rigid_plate_R.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="-0.01803 -0.010498 0.0015"/>
+      <geometry>
+        <mesh filename="../meshes/stl/upper_leg_rigidity_plate.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="upper_leg_rigid_plate_R_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="upper_leg_right_link"/>
+    <child link="upper_leg_rigid_plate_R"/>
+  </joint>
+  <link name="hd1910_13">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="-0.03577701 -0.01510384 0.01415866"/>
+      <mass value="0.023053"/>
+      <inertia ixx="3.42738e-06" ixy="0" ixz="0" iyy="1.90168e-06" iyz="1.66018e-08" izz="2.9057e-06"/>
+    </inertial>
+    <visual name="hd1910_13">
+      <material name="black"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="-0.035777 -0.022 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_13.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hd1910_13.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="-0.035777 -0.022 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_13.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hd1910_13_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="upper_leg_right_link"/>
+    <child link="hd1910_13"/>
+  </joint>
+  <link name="leg_right_link">
+    <!-- Frame for joints. Previous combined mass 0.02470 kg is split across the fixed child links. -->
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <mass value="0.000001"/>
+      <inertia ixx="1e-10" ixy="0" ixz="0" iyy="1e-10" iyz="0" izz="1e-10"/>
+    </inertial>
+  </link>
+  <link name="leg_right">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="2.1113e-05 -0.01526875 -0.00402639"/>
+      <mass value="0.0043543"/>
+      <inertia ixx="1.0322e-06" ixy="0" ixz="0" iyy="1.151e-07" iyz="-3.4e-08" izz="1.1223e-06"/>
+    </inertial>
+    <visual name="leg_right">
+      <material name="gray"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/leg_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="leg_right.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="../meshes/stl/leg_right.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="leg_right_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="leg_right_link"/>
+    <child link="leg_right"/>
+  </joint>
+  <link name="hd1910_14">
+    <inertial>
+      <origin rpy="0.00000 0.00000 0.00000" xyz="2.0994e-05 -0.03508284 0.00989134"/>
+      <mass value="0.023053"/>
+      <inertia ixx="3.42729e-06" ixy="0" ixz="0" iyy="1.90168e-06" iyz="-1.65041e-08" izz="2.9057e-06"/>
+    </inertial>
+    <visual name="hd1910_14">
+      <material name="black"/>
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="2.1e-05 -0.041979 0.02405"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_14.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </visual>
+    <collision name="hd1910_14.001">
+      <origin rpy="-0.00000 0.00000 0.00000" xyz="2.1e-05 -0.041979 0.02405"/>
+      <geometry>
+        <mesh filename="../meshes/stl/hd1910_14.stl" scale="0.00100 0.00100 0.00100"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="hd1910_14_fixed" type="fixed">
+    <origin rpy="0.00000 0.00000 0.00000" xyz="0 0 0"/>
+    <parent link="leg_right_link"/>
+    <child link="hd1910_14"/>
+  </joint>
+
+  <material name="white">
+    <color rgba="1.00000 1.00000 1.00000 1.00000"/>
+  </material>
+  <material name="yellow">
+    <color rgba="1.00000 0.85000 0.00000 1.00000"/>
+  </material>
+  <material name="orange">
+    <color rgba="1.00000 0.45000 0.00000 1.00000"/>
+  </material>
+  <material name="black">
+    <color rgba="0.05000 0.05000 0.05000 1.00000"/>
+  </material>
+  <material name="trans_black">
+    <color rgba="0.05000 0.05000 0.05000 0.70000"/>
+  </material>
+  <material name="gray">
+    <color rgba="0.30000 0.30000 0.30000 1.00000"/>
+  </material>
+  <material name="silver">
+    <color rgba="0.75000 0.75000 0.76000 1.00000"/>
+  </material>
+  <material name="translucent">
+    <color rgba="0.75000 0.75000 0.75000 0.20000"/>
+  </material>
+  <material name="green">
+    <color rgba="0.00000 0.30000 0.00000 1.00000"/>
+  </material>
+  <material name="blue">
+    <color rgba="0.00000 0.00000 0.80000 1.00000"/>
+  </material>
+</robot>
